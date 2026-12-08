@@ -9,6 +9,7 @@ import {
   RigidBody,
   SphereCollider,
 } from '@lumina-engine/core';
+import type { CompiledScriptRecord } from './scriptRuntime';
 import type { LunitySceneDocument, SceneNodeData } from './types';
 import { DEG2RAD } from './viewportMath';
 
@@ -70,7 +71,13 @@ export interface MountedRuntimeSession {
 export function mountLuminaRuntime(
   sceneDoc: LunitySceneDocument,
   canvas: HTMLCanvasElement | null,
-  options: { width?: number; height?: number; headless?: boolean; gravity?: [number, number, number] } = {}
+  options: {
+    width?: number;
+    height?: number;
+    headless?: boolean;
+    gravity?: [number, number, number];
+    scriptRegistry?: Record<string, CompiledScriptRecord>;
+  } = {}
 ): MountedRuntimeSession {
   const headless = options.headless ?? !canvas;
   const gravity = options.gravity ?? [0, -9.81, 0];
@@ -253,6 +260,18 @@ export function mountLuminaRuntime(
           far: Number(cmp.props.far ?? node.camera?.far ?? 1000),
           active: Boolean(cmp.props.isMain ?? node.camera?.isMain),
         });
+      } else if (options.scriptRegistry && options.scriptRegistry[cmp.type]?.ComponentClass) {
+        const scriptRec = options.scriptRegistry[cmp.type];
+        const Cls = scriptRec.ComponentClass!;
+        const inst = go.addComponent(Cls);
+        // Hydrate serialized properties onto the live component instance
+        for (const [k, v] of Object.entries(cmp.props ?? {})) {
+          (inst as unknown as Record<string, unknown>)[k] = v;
+        }
+        const maybeStart = (inst as unknown as { onStart?: () => void }).onStart;
+        if (typeof maybeStart === 'function') {
+          maybeStart.call(inst);
+        }
       }
     }
 
@@ -300,6 +319,12 @@ export function mountLuminaRuntime(
     for (const go of nodeMap.values()) {
       go.fixedUpdate?.(fixedDt);
       go.update?.(fixedDt);
+      for (const comp of go.components) {
+        const onUpd = (comp as unknown as { onUpdate?: (dt: number) => void }).onUpdate;
+        if (typeof onUpd === 'function') {
+          onUpd.call(comp, fixedDt);
+        }
+      }
     }
     for (const sm of animatedShaders) {
       if (sm.uniforms.uTime) sm.uniforms.uTime.value = simTime;

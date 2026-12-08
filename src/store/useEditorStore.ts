@@ -35,6 +35,10 @@ import {
 } from '../core/prefabSystem';
 import { buildTemplateScene, ProjectFS } from '../core/projectFs';
 import {
+  compileUserScript,
+  type CompiledScriptRecord,
+} from '../core/scriptRuntime';
+import {
   collectSubtreeIds,
   duplicateNodesWithSubtrees,
   exportToLuminaSceneFile,
@@ -196,6 +200,11 @@ interface EditorState {
     returnSelection: string[];
   } | null;
 
+  // Stage 7 — Built-in Script Editor & Hot-Reload Registry
+  activeScriptPath: string | null;
+  scriptDrafts: Record<string, string>;
+  compiledScripts: Record<string, CompiledScriptRecord>;
+
   // Undo / Redo
   history: HistorySnapshot;
 
@@ -343,6 +352,13 @@ interface EditorState {
   unpackPrefabInstance: (nodeId: string) => void;
   ensurePrefabLoaded: (prefabPath: string) => Promise<LunityPrefabFile | null>;
 
+  // Actions — Stage 7 Script Editor & Hot-Reload
+  openScriptFile: (relPath: string) => Promise<void>;
+  setScriptDraft: (relPath: string, source: string) => void;
+  saveAndCompileScript: (relPath: string) => Promise<void>;
+  createNewScript: (className: string, source: string) => Promise<void>;
+  compileAllProjectScripts: () => Promise<void>;
+
   // Actions — Undo / Redo & Console
   undo: () => void;
   redo: () => void;
@@ -432,13 +448,17 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   prefabCache: {},
   prefabIsolation: null,
 
+  activeScriptPath: null,
+  scriptDrafts: {},
+  compiledScripts: {},
+
   history: commandHistory.getSnapshot(),
 
   logs: [
     {
       id: 'boot-1',
       level: 'info',
-      message: `Lunity v0.7.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} · Prefabs & Variants ready`,
+      message: `Lunity v0.8.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} · Script IDE & Hot-Reload ready`,
       source: 'Lunity.Core',
       timestamp: Date.now(),
       count: 1,
@@ -560,7 +580,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       selectedNodeIds: scene.nodes[0] ? [scene.nodes[0].id] : [],
       recentProjects: nextRecents,
       history: commandHistory.getSnapshot(),
+      activeScriptPath: null,
+      scriptDrafts: {},
+      compiledScripts: {},
     });
+    await get().compileAllProjectScripts();
     get().log(
       'info',
       `Created project "${res.manifest.name}" (${template}) at ${res.rootPath}`,
@@ -606,7 +630,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       selectedNodeIds: scene.nodes[0] ? [scene.nodes[0].id] : [],
       recentProjects: nextRecents,
       history: commandHistory.getSnapshot(),
+      activeScriptPath: null,
+      scriptDrafts: {},
+      compiledScripts: {},
     });
+    await get().compileAllProjectScripts();
     get().log('info', `Opened project "${res.manifest.name}"`, 'Lunity.Project');
   },
 
@@ -1616,6 +1644,120 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     get().log('info', 'Unpacked Prefab instance into regular GameObjects', 'Lunity.Prefabs');
   },
 
+  openScriptFile: async (relPath) => {
+    const root = get().projectRootPath;
+    if (!root) return;
+    try {
+      const existingDraft = get().scriptDrafts[relPath];
+      const source = existingDraft ?? (await ProjectFS.readFile(root, relPath));
+      const compiled = compileUserScript(source, relPath);
+      const tree = openOrFocusTab(get().dockTree, 'scripts');
+      set((s) => ({
+        activeScriptPath: relPath,
+        scriptDrafts: { ...s.scriptDrafts, [relPath]: source },
+        compiledScripts: { ...s.compiledScripts, [compiled.className]: compiled },
+        dockTree: tree,
+        focusedPanel: 'scripts',
+      }));
+    } catch (err) {
+      get().log('error', `Failed to open script ${relPath}: ${String(err)}`, 'Lunity.Scripts');
+    }
+  },
+
+  setScriptDraft: (relPath, source) => {
+    set((s) => ({
+      scriptDrafts: { ...s.scriptDrafts, [relPath]: source },
+    }));
+  },
+
+  saveAndCompileScript: async (relPath) => {
+    const root = get().projectRootPath;
+    const source = get().scriptDrafts[relPath];
+    if (!root || source === undefined) return;
+    await ProjectFS.writeFile(root, relPath, source);
+    const compiled = compileUserScript(source, relPath);
+
+    set((s) => ({
+      compiledScripts: { ...s.compiledScripts, [compiled.className]: compiled },
+    }));
+
+    if (compiled.error) {
+      get().log('error', `[Script] ${relPath}: ${compiled.error}`, 'Lunity.Scripts');
+    } else {
+      // Hot-reload: preserve existing serialized fields and add any newly declared fields with defaults
+      set((s) => ({
+        scene: {
+          ...s.scene,
+          nodes: s.scene.nodes.map((node) => ({
+            ...node,
+            components: node.components.map((cmp) => {
+              if (cmp.type !== compiled.className) return cmp;
+              const nextProps = { ...cmp.props };
+              for (const f of compiled.schema.fields) {
+                if (!(f.key in nextProps)) nextProps[f.key] = f.defaultValue;
+              }
+              return { ...cmp, props: nextProps };
+            }),
+          })),
+        },
+      }));
+      get().log(
+        'info',
+        `Hot-reloaded script "${compiled.className}" (${compiled.schema.fields.length} serialized props)`,
+        'Lunity.Scripts'
+      );
+    }
+  },
+
+  createNewScript: async (className, source) => {
+    const root = get().projectRootPath;
+    if (!root) return;
+    const clean = className.replace(/[^a-zA-Z0-9_]/g, '') || 'NewBehavior';
+    const relPath = `Scripts/${clean}.ts`;
+    await ProjectFS.writeFile(root, relPath, source);
+    await ProjectFS.writeFile(
+      root,
+      `${relPath}.meta`,
+      JSON.stringify(createAssetMeta(relPath), null, 2)
+    );
+    const entries = await ProjectFS.readTree(root);
+    const compiled = compileUserScript(source, relPath);
+    const tree = openOrFocusTab(get().dockTree, 'scripts');
+    set((s) => ({
+      projectEntries: entries,
+      activeScriptPath: relPath,
+      scriptDrafts: { ...s.scriptDrafts, [relPath]: source },
+      compiledScripts: { ...s.compiledScripts, [compiled.className]: compiled },
+      dockTree: tree,
+      focusedPanel: 'scripts',
+    }));
+    get().log('info', `Created & compiled script "${relPath}"`, 'Lunity.Scripts');
+  },
+
+  compileAllProjectScripts: async () => {
+    const root = get().projectRootPath;
+    if (!root) return;
+    const scripts = get().projectEntries.filter(
+      (e) => !e.isDir && (e.extension === 'ts' || e.extension === 'js' || e.extension === 'mjs')
+    );
+    const drafts: Record<string, string> = {};
+    const compiledMap: Record<string, CompiledScriptRecord> = {};
+    for (const s of scripts) {
+      try {
+        const src = await ProjectFS.readFile(root, s.relPath);
+        drafts[s.relPath] = src;
+        const rec = compileUserScript(src, s.relPath);
+        compiledMap[rec.className] = rec;
+      } catch {
+        // Ignore unreadable script
+      }
+    }
+    set((state) => ({
+      scriptDrafts: { ...state.scriptDrafts, ...drafts },
+      compiledScripts: { ...state.compiledScripts, ...compiledMap },
+    }));
+  },
+
   addComponentToSelected: (componentType) => {
     const selectedId = get().selectedNodeIds[0];
     if (!selectedId) {
@@ -1624,11 +1766,15 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     }
     const target = get().scene.nodes.find((n) => n.id === selectedId);
     if (!target) return;
+    const customScript = get().compiledScripts[componentType];
+    const defaultProps = customScript
+      ? Object.fromEntries(customScript.schema.fields.map((f) => [f.key, f.defaultValue]))
+      : createDefaultComponentProps(componentType);
     const newComp = {
       id: `cmp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
       type: componentType,
       enabled: true,
-      props: createDefaultComponentProps(componentType),
+      props: defaultProps,
     };
 
     commandHistory.execute({

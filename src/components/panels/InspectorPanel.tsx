@@ -86,6 +86,7 @@ export const InspectorPanel: React.FC = () => {
   const componentClipboard = useEditorStore((s) => s.componentClipboard);
   const prefabCache = useEditorStore((s) => s.prefabCache);
   const prefabIsolation = useEditorStore((s) => s.prefabIsolation);
+  const compiledScripts = useEditorStore((s) => s.compiledScripts);
 
   const renameNode = useEditorStore((s) => s.renameNode);
   const updateNodePatch = useEditorStore((s) => s.updateNodePatch);
@@ -118,7 +119,21 @@ export const InspectorPanel: React.FC = () => {
 
   const primary = selectedNodes[0] ?? null;
   const isMulti = selectedNodes.length > 1;
-  const filteredSchemas = useMemo(() => searchComponentSchemas(compSearch), [compSearch]);
+  const filteredSchemas = useMemo(() => {
+    const builtins = searchComponentSchemas(compSearch);
+    const q = compSearch.trim().toLowerCase();
+    const userSchemas = Object.values(compiledScripts)
+      .filter((s) => !s.error)
+      .map((s) => s.schema)
+      .filter(
+        (s) =>
+          !q ||
+          s.type.toLowerCase().includes(q) ||
+          s.category.toLowerCase().includes(q) ||
+          s.description.toLowerCase().includes(q)
+      );
+    return [...userSchemas, ...builtins];
+  }, [compSearch, compiledScripts]);
 
   const prefabPath = primary?.prefabInstance?.prefabPath;
   useEffect(() => {
@@ -602,9 +617,10 @@ export const InspectorPanel: React.FC = () => {
         </div>
       )}
 
-      {/* Dynamic LuminaEngine Components */}
+      {/* Dynamic LuminaEngine & User Script Components */}
       {primary.components.map((comp, idx) => {
-        const schema = getComponentSchema(comp.type);
+        const schema =
+          getComponentSchema(comp.type) ?? compiledScripts[comp.type]?.schema;
         return (
           <div className="inspector-section" key={comp.id}>
             <div className="inspector-section-title">

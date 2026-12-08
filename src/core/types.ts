@@ -9,7 +9,8 @@ export type DockPanelId =
   | 'hierarchy'
   | 'inspector'
   | 'project'
-  | 'console';
+  | 'console'
+  | 'scripts';
 
 export type LayoutPresetId = 'default' | '2x3' | 'wide' | 'tall';
 

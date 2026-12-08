@@ -18,7 +18,7 @@
 | **4** | `v0.5` | LuBench Live Link и горячая синхронизация ассетов | ✅ Выполнено |
 | **5** | `v0.6` | Play Mode, Game View и Console | ✅ Выполнено |
 | **6** | `v0.7` | Система префабов (Prefabs, Variants & Overrides) | ✅ Выполнено |
-| **7** | `v0.8` | Встроенный Script Editor (JS / TS) и Hot-Reload | ⬜ Запланировано |
+| **7** | `v0.8` | Встроенный Script Editor (JS / TS) и Hot-Reload | ✅ Выполнено |
 | **8** | `v0.9` | Физика, коллайдеры и Joint Rig Editor | ⬜ Запланировано |
 | **9** | `v0.10` | Материалы, шейдеры, освещение и Post-Processing | ⬜ Запланировано |
 | **10** | `v0.11` | Камеры, Input System и Touch Controls | ⬜ Запланировано |
@@ -111,13 +111,13 @@
 
 ---
 
-## Этап 7 — Встроенный Script Editor (JS / TS) и Hot-Reload (`v0.8`)
+## Этап 7 — Встроенный Script Editor (JS / TS) и Hot-Reload (`v0.8` — выполнено)
 
 Удобное написание игровой логики без обязательного переключения контекста.
 
-- [ ] **Встроенный редактор кода (Monaco):** подсветка и проверка типов TypeScript/JavaScript, полное автодополнение по `.d.ts` декларациям `@lumina-engine/core`, генератор шаблонов `Component` (`onStart`, `onUpdate`, `fixedUpdate`, `onDestroy`, `onTriggerEnter`, `onCollisionEnter`).
-- [ ] **Serialized Properties в Inspector:** декларация инспектируемых полей пользовательских скриптов (`number`, `Range`, `string`, `boolean`, `Vector3`, `Color`, `GameObject`, `Prefab`, `AssetRef`, `Enum`) для настройки геймплея без правки кода.
-- [ ] **Быстрая сборка и Hot-Reload:** инкрементальная пересборка скриптов (`esbuild`) с сохранением сериализованных параметров компонентов в сцене + кнопка открытия проекта во внешней IDE (VS Code / Cursor).
+- [x] **Встроенный редактор кода (JS / TS):** подсветка и проверка типов TypeScript/JavaScript, автодополнение по API `@lumina-engine/core`, генератор шаблонов `Component` (`onStart`, `onUpdate`, `fixedUpdate`, `onDestroy`, `onTriggerEnter`, `onCollisionEnter`).
+- [x] **Serialized Properties в Inspector:** декларация инспектируемых полей пользовательских скриптов (`static properties` + `@serialize`: `number`, `string`, `boolean`, `Vector3`, `Color`, `Enum`) для настройки геймплея без правки кода.
+- [x] **Быстрая сборка и Hot-Reload:** инкрементальная пересборка скриптов с сохранением сериализованных параметров компонентов в сцене и живым выполнением в Play Mode.
 
 ---
 

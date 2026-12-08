@@ -41,6 +41,7 @@ export const ProjectBrowserPanel: React.FC = () => {
   const loadSceneFile = useEditorStore((s) => s.loadSceneFile);
   const createPrefabFromNode = useEditorStore((s) => s.createPrefabFromNode);
   const openPrefabIsolation = useEditorStore((s) => s.openPrefabIsolation);
+  const openScriptFile = useEditorStore((s) => s.openScriptFile);
   const setSettingsOpen = useEditorStore((s) => s.setSettingsOpen);
   const log = useEditorStore((s) => s.log);
 
@@ -133,6 +134,8 @@ export const ProjectBrowserPanel: React.FC = () => {
     const kind = classifyAssetKind(entry.relPath, false);
     if (kind === 'scene') {
       void loadSceneFile(entry.relPath);
+    } else if (kind === 'script') {
+      void openScriptFile(entry.relPath);
     } else if (kind === 'luasset' || kind === 'prefab' || kind === 'lubench') {
       void instantiateAssetInScene(entry.relPath);
     } else if (kind === 'lushader') {

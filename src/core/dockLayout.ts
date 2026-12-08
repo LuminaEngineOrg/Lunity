@@ -20,6 +20,7 @@ export const ALL_DOCK_PANELS: DockPanelId[] = [
   'inspector',
   'project',
   'console',
+  'scripts',
 ];
 
 export function createPresetLayout(preset: LayoutPresetId): DockNode {
@@ -51,7 +52,7 @@ export function createPresetLayout(preset: LayoutPresetId): DockNode {
               {
                 type: 'tabs',
                 id: 'grp-project',
-                tabs: ['project', 'console'],
+                tabs: ['project', 'console', 'scripts'],
                 activeTab: 'project',
               },
             ],
@@ -94,7 +95,7 @@ export function createPresetLayout(preset: LayoutPresetId): DockNode {
                   {
                     type: 'tabs',
                     id: 'grp-assets',
-                    tabs: ['project', 'console'],
+                    tabs: ['project', 'console', 'scripts'],
                     activeTab: 'project',
                   },
                 ],
@@ -128,7 +129,7 @@ export function createPresetLayout(preset: LayoutPresetId): DockNode {
               {
                 type: 'tabs',
                 id: 'grp-project',
-                tabs: ['project', 'console'],
+                tabs: ['project', 'console', 'scripts'],
                 activeTab: 'project',
               },
             ],
@@ -164,7 +165,7 @@ export function createPresetLayout(preset: LayoutPresetId): DockNode {
           {
             type: 'tabs',
             id: 'grp-bottom',
-            tabs: ['project', 'console'],
+            tabs: ['project', 'console', 'scripts'],
             activeTab: 'project',
           },
         ],

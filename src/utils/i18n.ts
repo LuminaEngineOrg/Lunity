@@ -133,6 +133,7 @@ const EN: Translations = {
     inspector: 'Inspector',
     project: 'Project',
     console: 'Console',
+    scripts: 'Scripts',
   },
   presets: {
     default: 'Default',
@@ -243,6 +244,7 @@ const RU: Translations = {
     inspector: 'Инспектор',
     project: 'Проект',
     console: 'Консоль',
+    scripts: 'Скрипты',
   },
   presets: {
     default: 'Стандартная',
@@ -353,6 +355,7 @@ const DE: Translations = {
     inspector: 'Inspektor',
     project: 'Projekt',
     console: 'Konsole',
+    scripts: 'Skripte',
   },
   presets: {
     default: 'Standard',

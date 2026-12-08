@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import {
   Box,
+  Code2,
   FolderTree,
   Gamepad2,
   ListTree,
@@ -22,6 +23,7 @@ const PANEL_ICONS: Record<DockPanelId, React.ReactNode> = {
   inspector: <SlidersHorizontal size={12} />,
   project: <FolderTree size={12} />,
   console: <Terminal size={12} />,
+  scripts: <Code2 size={12} />,
 };
 
 interface DockGroupViewProps {

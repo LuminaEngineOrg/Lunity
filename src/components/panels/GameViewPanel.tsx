@@ -38,6 +38,7 @@ export const GameViewPanel: React.FC = () => {
   const stepToken = useEditorStore((s) => s.playStepToken);
   const gameView = useEditorStore((s) => s.gameView);
   const activeProject = useEditorStore((s) => s.activeProject);
+  const compiledScripts = useEditorStore((s) => s.compiledScripts);
 
   const setGameViewPatch = useEditorStore((s) => s.setGameViewPatch);
   const startPlayMode = useEditorStore((s) => s.startPlayMode);
@@ -77,6 +78,7 @@ export const GameViewPanel: React.FC = () => {
       height: h,
       headless: false,
       gravity,
+      scriptRegistry: compiledScripts,
     });
     sessionRef.current = session;
 
@@ -134,7 +136,7 @@ export const GameViewPanel: React.FC = () => {
       session.dispose();
       sessionRef.current = null;
     };
-  }, [scene, activeProject]);
+  }, [scene, activeProject, compiledScripts]);
 
   // Execute single FixedUpdate frame when Step button is clicked
   useEffect(() => {

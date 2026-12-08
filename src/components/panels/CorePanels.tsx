@@ -6,6 +6,7 @@ import { HierarchyPanel } from './HierarchyPanel';
 import { InspectorPanel } from './InspectorPanel';
 import { ProjectBrowserPanel } from './ProjectBrowserPanel';
 import { SceneViewportPanel } from './SceneViewportPanel';
+import { ScriptEditorPanel } from './ScriptEditorPanel';
 
 export function renderPanelContent(panelId: DockPanelId): React.ReactNode {
   switch (panelId) {
@@ -21,5 +22,7 @@ export function renderPanelContent(panelId: DockPanelId): React.ReactNode {
       return <ProjectBrowserPanel />;
     case 'console':
       return <ConsolePanel />;
+    case 'scripts':
+      return <ScriptEditorPanel />;
   }
 }
