@@ -34,3 +34,4 @@ describe('physicsSettings', () => {
     expect(cap.radius).toBe(2.1);
   });
 });
+

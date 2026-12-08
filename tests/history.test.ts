@@ -56,3 +56,4 @@ describe('CommandHistory', () => {
     expect(count).toBe(2);
   });
 });
+

@@ -102,6 +102,37 @@ export const BUILTIN_COMPONENT_SCHEMAS: ComponentSchema[] = [
     ],
   },
   {
+    type: 'OrbitCamera',
+    category: 'Rendering',
+    description: 'LuminaEngine orbital camera controller around a target.',
+    fields: [
+      { key: 'targetName', label: 'Target Object', kind: 'string', defaultValue: 'Hero Cube' },
+      { key: 'distance', label: 'Distance', kind: 'number', defaultValue: 8, min: 1, max: 120, step: 0.5 },
+      { key: 'damping', label: 'Damping', kind: 'number', defaultValue: 0.08, min: 0.01, max: 1, step: 0.01 },
+    ],
+  },
+  {
+    type: 'FirstPersonCamera',
+    category: 'Rendering',
+    description: 'LuminaEngine first-person look & pitch clamp camera rig.',
+    fields: [
+      { key: 'sensitivity', label: 'Sensitivity', kind: 'number', defaultValue: 0.002, min: 0.0005, max: 0.02, step: 0.0005 },
+      { key: 'eyeHeight', label: 'Eye Height', kind: 'number', defaultValue: 1.65, min: 0.2, max: 4, step: 0.05 },
+      { key: 'headBob', label: 'Head Bob', kind: 'boolean', defaultValue: true },
+    ],
+  },
+  {
+    type: 'FollowCamera',
+    category: 'Rendering',
+    description: 'Smooth third-person / vehicle chase camera with damping & shake.',
+    fields: [
+      { key: 'targetName', label: 'Target Object', kind: 'string', defaultValue: 'Vehicle Chassis' },
+      { key: 'offset', label: 'Follow Offset', kind: 'vec3', defaultValue: [0, 3.2, 7.5], step: 0.2 },
+      { key: 'smoothSpeed', label: 'Smooth Speed', kind: 'number', defaultValue: 6.0, min: 0.5, max: 30, step: 0.5 },
+      { key: 'shakeIntensity', label: 'Shake Intensity', kind: 'number', defaultValue: 0, min: 0, max: 2, step: 0.05 },
+    ],
+  },
+  {
     type: 'AudioSourceComponent',
     category: 'Audio',
     description: '2D or 3D positional audio emitter routed into AudioEngine.',
@@ -220,3 +251,4 @@ export function searchComponentSchemas(query: string): ComponentSchema[] {
       s.description.toLowerCase().includes(q)
   );
 }
+

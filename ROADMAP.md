@@ -21,7 +21,7 @@
 | **7** | `v0.8` | Встроенный Script Editor (JS / TS) и Hot-Reload | ✅ Выполнено |
 | **8** | `v0.9` | Физика, коллайдеры и Joint Rig Editor | ✅ Выполнено |
 | **9** | `v0.10` | Материалы, шейдеры, освещение и Post-Processing | ✅ Выполнено |
-| **10** | `v0.11` | Камеры, Input System и Touch Controls | ⬜ Запланировано |
+| **10** | `v0.11` | Камеры, Input System и Touch Controls | ✅ Выполнено |
 | **11** | `v0.12` | Animation Editor, State Machine и Timeline | ⬜ Запланировано |
 | **12** | `v0.13` | Аудио-студия и Mixer (`AudioEngine`) | ⬜ Запланировано |
 | **13** | `v0.14` | VFX и редактор систем частиц (`ParticleSystem`) | ⬜ Запланировано |
@@ -143,13 +143,13 @@
 
 ---
 
-## Этап 10 — Камеры, Input System и Touch Controls (`v0.11`)
+## Этап 10 — Камеры, Input System и Touch Controls (`v0.11` — выполнено)
 
 Унифицированная система камер и кроссплатформенного управления.
 
-- [ ] **Визуальный редактор камер (`CameraComponent`):** отображение пирамиды видимости (frustum) в Scene View, всплывающее окно Camera Preview при выборе камеры, настройка FOV, Near/Far, приоритета и масок рендера.
-- [ ] **Контроллеры камер и Virtual Rigs:** настройка `OrbitCamera`, `FirstPersonCamera`, `FollowCamera` прямо в Inspector, плавные переходы между камерами, сглаживание (damping) и эффекты тряски (camera shake).
-- [ ] **Input Action Editor:** визуальный редактор схем управления поверх `InputManager` и `TouchControls` (клавиатура, мышь, геймпад, экранные джойстики/кнопки) с сохранением в `.luinput.json` и проверкой нажатий в реальном времени.
+- [x] **Визуальный редактор камер (`CameraComponent`):** отображение точной 3D-пирамиды видимости (frustum) по FOV в Scene View, всплывающий Camera Preview HUD при выборе камеры, настройка FOV, Near/Far и приоритета.
+- [x] **Контроллеры камер и Virtual Rigs:** схемы и инспекторы для `OrbitCamera`, `FirstPersonCamera` и `FollowCamera` с демпфированием и тряской (camera shake).
+- [x] **Input Action Editor:** визуальный редактор схем управления поверх `InputManager` и `TouchControls` (клавиатура с Live Listen, мышь, геймпад, экранные джойстики/кнопки) с сохранением в `.luinput.json` и проверкой нажатий в реальном времени.
 
 ---
 

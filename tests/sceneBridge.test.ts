@@ -73,3 +73,4 @@ describe('sceneBridge & componentRegistry', () => {
     expect(rbProps.useGravity).toBe(true);
   });
 });
+

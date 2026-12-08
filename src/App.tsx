@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { DockWorkspace } from './components/DockWorkspace';
+import { InputEditorModal } from './components/InputEditorModal';
 import { LightingModal } from './components/LightingModal';
 import { LiveLinkModal } from './components/LiveLinkModal';
 import { MenuBar } from './components/MenuBar';
@@ -159,6 +160,7 @@ export const App: React.FC = () => {
       <LiveLinkModal />
       <PhysicsSettingsModal />
       <LightingModal />
+      <InputEditorModal />
     </div>
   );
 };

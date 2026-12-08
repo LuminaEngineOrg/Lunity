@@ -70,3 +70,4 @@ describe('prefabSystem', () => {
     expect(unpacked[1].prefabInstance).toBeDefined();
   });
 });
+

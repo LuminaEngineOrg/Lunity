@@ -90,3 +90,4 @@ describe('luBenchBridge', () => {
     expect(shader.fragmentShader).toContain('uTime');
   });
 });
+

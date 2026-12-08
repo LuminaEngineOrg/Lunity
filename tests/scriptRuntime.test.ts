@@ -61,3 +61,4 @@ describe('scriptRuntime', () => {
     session.dispose();
   });
 });
+

@@ -95,3 +95,4 @@ export function findNearestVertex(
   }
   return best;
 }
+

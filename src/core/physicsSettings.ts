@@ -102,3 +102,4 @@ export function computeAutoFitColliderProps(
     isTrigger: false,
   };
 }
+

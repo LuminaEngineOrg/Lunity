@@ -34,3 +34,4 @@ describe('graphicsSettings', () => {
     expect(bad.errors.length).toBeGreaterThan(0);
   });
 });
+

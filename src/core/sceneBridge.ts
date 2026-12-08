@@ -350,3 +350,4 @@ export function importFromSceneFileJson(rawJson: string): LunitySceneDocument {
 
   throw new Error('Unsupported or malformed .luscene JSON file.');
 }
+

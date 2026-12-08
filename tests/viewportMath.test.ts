@@ -43,3 +43,4 @@ describe('viewportMath', () => {
     expect(findNearestVertex({ x: 100, y: 0, z: 0 }, pts, 2)).toBeNull();
   });
 });
+

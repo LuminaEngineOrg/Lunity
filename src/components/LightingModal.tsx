@@ -231,3 +231,4 @@ export const LightingModal: React.FC = () => {
     </div>
   );
 };
+

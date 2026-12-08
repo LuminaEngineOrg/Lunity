@@ -34,6 +34,11 @@ import {
   type LunityPrefabFile,
 } from '../core/prefabSystem';
 import {
+  createDefaultInputMap,
+  serializeInputMap,
+  type LuInputMapDocument,
+} from '../core/inputSystem';
+import {
   applyEnvironmentPresetToState,
   createDefaultLightingState,
   type LightingEnvironmentState,
@@ -225,6 +230,10 @@ interface EditorState {
   lightingState: LightingEnvironmentState;
   lightingModalOpen: boolean;
 
+  // Stage 10 — Input System & TouchControls
+  inputMap: LuInputMapDocument;
+  inputModalOpen: boolean;
+
   // Undo / Redo
   history: HistorySnapshot;
 
@@ -390,6 +399,11 @@ interface EditorState {
   updateLightingState: (patch: Partial<LightingEnvironmentState>) => void;
   updatePostProcessing: (patch: Partial<PostProcessingSettings>) => void;
 
+  // Actions — Stage 10 Input System
+  setInputModalOpen: (open: boolean) => void;
+  updateInputMap: (doc: LuInputMapDocument) => void;
+  saveInputMapToProject: () => Promise<void>;
+
   // Actions — Undo / Redo & Console
   undo: () => void;
   redo: () => void;
@@ -489,13 +503,16 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   lightingState: createDefaultLightingState(),
   lightingModalOpen: false,
 
+  inputMap: createDefaultInputMap(),
+  inputModalOpen: false,
+
   history: commandHistory.getSnapshot(),
 
   logs: [
     {
       id: 'boot-1',
       level: 'info',
-      message: `Lunity v0.10.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} · Lighting, Shaders & Post-Processing ready`,
+      message: `Lunity v0.11.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} · Cameras & Input System ready`,
       source: 'Lunity.Core',
       timestamp: Date.now(),
       count: 1,
@@ -1859,6 +1876,18 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         postProcessing: { ...s.lightingState.postProcessing, ...patch },
       },
     })),
+
+  setInputModalOpen: (open) => set({ inputModalOpen: open }),
+  updateInputMap: (doc) => set({ inputMap: doc }),
+  saveInputMapToProject: async () => {
+    const root = get().projectRootPath;
+    if (!root) return;
+    const relPath = 'ProjectSettings/InputActions.luinput.json';
+    await ProjectFS.writeFile(root, relPath, serializeInputMap(get().inputMap));
+    const entries = await ProjectFS.readTree(root);
+    set({ projectEntries: entries });
+    get().log('info', `Saved Input Map to ${relPath}`, 'Lunity.Input');
+  },
 
   addComponentToSelected: (componentType) => {
     const selectedId = get().selectedNodeIds[0];

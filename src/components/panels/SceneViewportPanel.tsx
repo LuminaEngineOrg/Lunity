@@ -199,16 +199,38 @@ function buildCameraGizmo(node: SceneNodeData): THREE.Group {
   body.userData.lunityNodeId = node.id;
   g.add(body);
 
-  const cone = new THREE.Mesh(
-    new THREE.ConeGeometry(0.42, 0.9, 4),
-    new THREE.MeshBasicMaterial({ color: '#8cb8ff', wireframe: true })
-  );
-  cone.rotation.x = Math.PI / 2;
-  cone.rotation.y = Math.PI / 4;
-  cone.position.z = -0.72;
-  cone.userData.lunityNodeId = node.id;
-  g.add(cone);
+  // Accurate Perspective Frustum Wireframe computed from FOV & 16:9 aspect
+  const camCmp = node.components.find((c) => c.type === 'CameraComponent');
+  const fovDeg = Number(camCmp?.props.fov ?? node.camera?.fov ?? 60);
+  const nearZ = 0.45;
+  const farZ = 3.2;
+  const halfTan = Math.tan(((fovDeg * DEG2RAD) / 2));
+  const aspect = 16 / 9;
+  const nh = nearZ * halfTan;
+  const nw = nh * aspect;
+  const fh = farZ * halfTan;
+  const fw = fh * aspect;
 
+  const ntl = new THREE.Vector3(-nw, nh, -nearZ);
+  const ntr = new THREE.Vector3(nw, nh, -nearZ);
+  const nbl = new THREE.Vector3(-nw, -nh, -nearZ);
+  const nbr = new THREE.Vector3(nw, -nh, -nearZ);
+  const ftl = new THREE.Vector3(-fw, fh, -farZ);
+  const ftr = new THREE.Vector3(fw, fh, -farZ);
+  const fbl = new THREE.Vector3(-fw, -fh, -farZ);
+  const fbr = new THREE.Vector3(fw, -fh, -farZ);
+
+  const frustumPts = [
+    ntl, ntr, ntr, nbr, nbr, nbl, nbl, ntl,
+    ftl, ftr, ftr, fbr, fbr, fbl, fbl, ftl,
+    ntl, ftl, ntr, ftr, nbl, fbl, nbr, fbr,
+  ];
+  const frustumGeo = new THREE.BufferGeometry().setFromPoints(frustumPts);
+  const frustum = new THREE.LineSegments(
+    frustumGeo,
+    new THREE.LineBasicMaterial({ color: '#8cb8ff', transparent: true, opacity: 0.78 })
+  );
+  g.add(frustum);
   return g;
 }
 
@@ -1467,6 +1489,31 @@ export const SceneViewportPanel: React.FC = () => {
             {viewport.projection === 'perspective' ? 'Persp' : 'Iso'}
           </button>
         </div>
+
+        {/* Selected Camera Mini-Preview HUD */}
+        {(() => {
+          const selCam = sceneDoc.nodes.find(
+            (n) => n.id === selectedNodeIds[0] && (n.camera || n.components.some((c) => c.type === 'CameraComponent'))
+          );
+          if (!selCam) return null;
+          const camCmp = selCam.components.find((c) => c.type === 'CameraComponent');
+          const fov = Number(camCmp?.props.fov ?? selCam.camera?.fov ?? 60);
+          const near = Number(camCmp?.props.near ?? selCam.camera?.near ?? 0.1);
+          const far = Number(camCmp?.props.far ?? selCam.camera?.far ?? 1000);
+          return (
+            <div className="camera-pip-hud">
+              <div style={{ fontWeight: 700, fontSize: 11, color: '#8cb8ff', marginBottom: 4 }}>
+                Camera Preview · {selCam.name}
+              </div>
+              <div style={{ fontSize: 10, color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+                FOV: {fov}° · Clip: {near}–{far}m
+              </div>
+              <div style={{ fontSize: 10, color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+                Pos: [{selCam.transform.position.map((v) => v.toFixed(1)).join(', ')}]
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Bottom Viewport Hints */}
         <div className="viewport-hud-footer">
