@@ -360,10 +360,18 @@ export function mountLuminaRuntime(
     if (!cam) return;
     if (mainCamGo) {
       mainCamGo.transform.updateWorldMatrix(true, false);
-      mainCamGo.transform.getWorldPosition(camWorldPos);
-      mainCamGo.transform.getWorldQuaternion(camWorldQuat);
-      cam.position.copy(camWorldPos);
-      cam.quaternion.copy(camWorldQuat);
+      // If `cam` is already mounted as a child of `mainCamGo.transform` (via CameraComponent),
+      // its local transform MUST stay at identity so it inherits mainCamGo's world pose without doubling it!
+      const isChildOfMainCam = cam.parent === mainCamGo.transform;
+      if (isChildOfMainCam) {
+        cam.position.set(0, 0, 0);
+        cam.quaternion.identity();
+      } else {
+        mainCamGo.transform.getWorldPosition(camWorldPos);
+        mainCamGo.transform.getWorldQuaternion(camWorldQuat);
+        cam.position.copy(camWorldPos);
+        cam.quaternion.copy(camWorldQuat);
+      }
       if (cam instanceof THREE.PerspectiveCamera) {
         const targetFov = mainCamNode?.camera?.fov ?? 60;
         const targetNear = Math.min(0.05, mainCamNode?.camera?.near ?? 0.05);

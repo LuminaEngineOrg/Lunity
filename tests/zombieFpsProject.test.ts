@@ -52,8 +52,15 @@ describe('Zombie FPS Editor Project (Lunity Playable Scene & Scripts)', () => {
     expect(pistolRig).toBeDefined();
     expect(zombie1).toBeDefined();
 
-    // Verify true parent-child hierarchy in Three.js scene graph
+    // Verify true parent-child hierarchy in Three.js scene graph & NO double-transform on active CameraComponent
     expect(pistolRig!.transform.parent).toBe(camGo!.transform);
+    const camComp = camGo!.components.find(
+      (c) => (c as unknown as { threeCamera?: { position: { length: () => number } } }).threeCamera
+    ) as unknown as { threeCamera: { position: { x: number; y: number; z: number } } };
+    expect(camComp).toBeDefined();
+    expect(camComp.threeCamera.position.x).toBeCloseTo(0, 5);
+    expect(camComp.threeCamera.position.y).toBeCloseTo(0, 5);
+    expect(camComp.threeCamera.position.z).toBeCloseTo(0, 5);
 
     // Zombies move closer to Main Camera over 1 second of Play Mode
     const startDist = zombie1!.transform.position.distanceTo(camGo!.transform.position);
@@ -89,3 +96,4 @@ describe('Zombie FPS Editor Project (Lunity Playable Scene & Scripts)', () => {
     expect(paths).toContain('UI/GameHUD.luui.json');
   });
 });
+
