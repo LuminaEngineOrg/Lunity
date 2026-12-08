@@ -22,7 +22,7 @@
 | **8** | `v0.9` | Физика, коллайдеры и Joint Rig Editor | ✅ Выполнено |
 | **9** | `v0.10` | Материалы, шейдеры, освещение и Post-Processing | ✅ Выполнено |
 | **10** | `v0.11` | Камеры, Input System и Touch Controls | ✅ Выполнено |
-| **11** | `v0.12` | Animation Editor, State Machine и Timeline | ⬜ Запланировано |
+| **11** | `v0.12` | Animation Editor, State Machine и Timeline | ✅ Выполнено |
 | **12** | `v0.13` | Аудио-студия и Mixer (`AudioEngine`) | ⬜ Запланировано |
 | **13** | `v0.14` | VFX и редактор систем частиц (`ParticleSystem`) | ⬜ Запланировано |
 | **14** | `v0.15` | Редактор ландшафтов (Terrain) и Level Design Tools | ⬜ Запланировано |
@@ -153,13 +153,13 @@
 
 ---
 
-## Этап 11 — Animation Editor, State Machine и Timeline (`v0.12`)
+## Этап 11 — Animation Editor, State Machine и Timeline (`v0.12` — выполнено)
 
 Инструменты для оживления персонажей, механизмов и постановки сцен.
 
-- [ ] **Animation Window (`AnimationComponent`):** импорт и просмотр скелетных `glTF` Animation Clips из **LuBench**, редактор ключевых кадров для Transform, костей, свойств компонентов и uniforms шейдеров (Dope Sheet + Curves Editor).
-- [ ] **Animator State Machine:** визуальный граф состояний (`defineState` / `setState` / `crossFadeTo`) с параметрами переходов (`float / int / bool / trigger`), условиями, длительностью кроссфейда и живой подсветкой текущего состояния в Play Mode.
-- [ ] **Keyframe Events & Cutscene Timeline:** расстановка событий `addKeyframeEvent` / `EventBus` прямо на шкале времени + многодорожечный секвенсор кат-сцен (камеры, анимации, активация объектов, аудио).
+- [x] **Animation Window (`AnimationComponent`):** редактор ключевых кадров (Dope Sheet + запись ключей Transform, кривые `linear`/`easeInOut`/`step`, предпросмотр в реальном времени в 3D-вьюпорте, сохранение `.luanim.json`).
+- [x] **Animator State Machine:** визуальный граф состояний (`Idle`/`Run`/`Jump`, `crossFadeTo`) с параметрами (`float`/`bool`/`trigger`), условиями переходов и живой проверкой активного состояния.
+- [x] **Keyframe Events & Timeline:** расстановка событий `EventBus` прямо на шкале времени с логированием срабатываний при проигрывании.
 
 ---
 

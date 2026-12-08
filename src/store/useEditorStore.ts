@@ -34,6 +34,12 @@ import {
   type LunityPrefabFile,
 } from '../core/prefabSystem';
 import {
+  createDefaultAnimationClip,
+  createDefaultAnimatorMachine,
+  type AnimationClipDoc,
+  type AnimatorMachineDoc,
+} from '../core/animationSystem';
+import {
   createDefaultInputMap,
   serializeInputMap,
   type LuInputMapDocument,
@@ -234,6 +240,11 @@ interface EditorState {
   inputMap: LuInputMapDocument;
   inputModalOpen: boolean;
 
+  // Stage 11 — Animation Editor, State Machine & Timeline
+  animationClip: AnimationClipDoc;
+  animatorMachine: AnimatorMachineDoc;
+  animationModalOpen: boolean;
+
   // Undo / Redo
   history: HistorySnapshot;
 
@@ -404,6 +415,12 @@ interface EditorState {
   updateInputMap: (doc: LuInputMapDocument) => void;
   saveInputMapToProject: () => Promise<void>;
 
+  // Actions — Stage 11 Animation & State Machine
+  setAnimationModalOpen: (open: boolean) => void;
+  updateAnimationClip: (clip: AnimationClipDoc) => void;
+  updateAnimatorMachine: (machine: AnimatorMachineDoc) => void;
+  saveAnimationToProject: () => Promise<void>;
+
   // Actions — Undo / Redo & Console
   undo: () => void;
   redo: () => void;
@@ -506,13 +523,17 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   inputMap: createDefaultInputMap(),
   inputModalOpen: false,
 
+  animationClip: createDefaultAnimationClip(),
+  animatorMachine: createDefaultAnimatorMachine(),
+  animationModalOpen: false,
+
   history: commandHistory.getSnapshot(),
 
   logs: [
     {
       id: 'boot-1',
       level: 'info',
-      message: `Lunity v0.11.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} · Cameras & Input System ready`,
+      message: `Lunity v0.12.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} · Animation & State Machine ready`,
       source: 'Lunity.Core',
       timestamp: Date.now(),
       count: 1,
@@ -1887,6 +1908,20 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const entries = await ProjectFS.readTree(root);
     set({ projectEntries: entries });
     get().log('info', `Saved Input Map to ${relPath}`, 'Lunity.Input');
+  },
+
+  setAnimationModalOpen: (open) => set({ animationModalOpen: open }),
+  updateAnimationClip: (clip) => set({ animationClip: clip }),
+  updateAnimatorMachine: (machine) => set({ animatorMachine: machine }),
+  saveAnimationToProject: async () => {
+    const root = get().projectRootPath;
+    if (!root) return;
+    const clip = get().animationClip;
+    const relPath = `Assets/${clip.name.replace(/\s+/g, '_')}.luanim.json`;
+    await ProjectFS.writeFile(root, relPath, JSON.stringify(clip, null, 2));
+    const entries = await ProjectFS.readTree(root);
+    set({ projectEntries: entries });
+    get().log('info', `Saved Animation Clip to ${relPath}`, 'Lunity.Animation');
   },
 
   addComponentToSelected: (componentType) => {

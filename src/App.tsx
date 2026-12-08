@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { AnimationModal } from './components/AnimationModal';
 import { DockWorkspace } from './components/DockWorkspace';
 import { InputEditorModal } from './components/InputEditorModal';
 import { LightingModal } from './components/LightingModal';
@@ -161,6 +162,7 @@ export const App: React.FC = () => {
       <PhysicsSettingsModal />
       <LightingModal />
       <InputEditorModal />
+      <AnimationModal />
     </div>
   );
 };
