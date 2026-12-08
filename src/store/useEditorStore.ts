@@ -258,6 +258,9 @@ interface EditorState {
   // Stage 13 — VFX & Particle System Studio
   vfxModalOpen: boolean;
 
+  // Stage 14 — Terrain & Level Design Tools
+  terrainModalOpen: boolean;
+
   // Undo / Redo
   history: HistorySnapshot;
 
@@ -443,6 +446,10 @@ interface EditorState {
   setVfxModalOpen: (open: boolean) => void;
   spawnVfxNode: (config: VfxEmitterConfig) => void;
 
+  // Actions — Stage 14 Terrain & Level Design
+  setTerrainModalOpen: (open: boolean) => void;
+  appendSceneNodes: (nodes: SceneNodeData[], label?: string) => void;
+
   // Actions — Undo / Redo & Console
   undo: () => void;
   redo: () => void;
@@ -553,6 +560,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   audioModalOpen: false,
 
   vfxModalOpen: false,
+  terrainModalOpen: false,
 
   history: commandHistory.getSnapshot(),
 
@@ -560,7 +568,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     {
       id: 'boot-1',
       level: 'info',
-      message: `Lunity v0.14.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} · VFX Particle Studio ready`,
+      message: `Lunity v0.15.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} · Terrain & Spline Level Tools ready`,
       source: 'Lunity.Core',
       timestamp: Date.now(),
       count: 1,
@@ -1986,6 +1994,33 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     });
     set({ history: commandHistory.getSnapshot() });
     get().log('info', `Spawned GPU-instanced VFX "${vfxNode.name}"`, 'Lunity.VFX');
+  },
+
+  setTerrainModalOpen: (open) => set({ terrainModalOpen: open }),
+  appendSceneNodes: (nodes, label = 'Add Scene Objects') => {
+    if (nodes.length === 0) return;
+    const clones = nodes.map(cloneNode);
+    const ids = new Set(clones.map((n) => n.id));
+    const prevSel = [...get().selectedNodeIds];
+    commandHistory.execute({
+      label,
+      execute: () => {
+        set((s) => ({
+          scene: { ...s.scene, nodes: [...s.scene.nodes, ...clones.map(cloneNode)] },
+          selectedNodeIds: [clones[0].id],
+          sceneDirty: true,
+        }));
+      },
+      undo: () => {
+        set((s) => ({
+          scene: { ...s.scene, nodes: s.scene.nodes.filter((n) => !ids.has(n.id)) },
+          selectedNodeIds: prevSel,
+          sceneDirty: true,
+        }));
+      },
+    });
+    set({ history: commandHistory.getSnapshot() });
+    get().log('info', `${label} (${clones.length} object(s))`, 'Lunity.LevelDesign');
   },
 
   addComponentToSelected: (componentType) => {
