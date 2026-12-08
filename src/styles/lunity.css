@@ -1242,3 +1242,26 @@ body,
   overflow: auto;
   flex-shrink: 0;
 }
+
+/* Stage 6 — Prefab Isolation & Overrides */
+.prefab-isolation-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  background: linear-gradient(90deg, rgba(59, 130, 246, 0.22), rgba(56, 189, 248, 0.14));
+  border-bottom: 1px solid var(--accent);
+}
+
+.prefab-instance-card {
+  border-left: 3px solid var(--accent);
+}
+
+.prefab-overrides-box {
+  padding: 6px 8px;
+  margin-bottom: 8px;
+  border-radius: 5px;
+  background: var(--accent-soft);
+  border-left: 2px solid var(--accent);
+}

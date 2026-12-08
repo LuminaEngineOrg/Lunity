@@ -39,6 +39,8 @@ export const ProjectBrowserPanel: React.FC = () => {
   const applyShaderAssetToNode = useEditorStore((s) => s.applyShaderAssetToNode);
   const deleteProjectAsset = useEditorStore((s) => s.deleteProjectAsset);
   const loadSceneFile = useEditorStore((s) => s.loadSceneFile);
+  const createPrefabFromNode = useEditorStore((s) => s.createPrefabFromNode);
+  const openPrefabIsolation = useEditorStore((s) => s.openPrefabIsolation);
   const setSettingsOpen = useEditorStore((s) => s.setSettingsOpen);
   const log = useEditorStore((s) => s.log);
 
@@ -287,7 +289,10 @@ export const ProjectBrowserPanel: React.FC = () => {
         <div
           className={`project-grid-pane ${dragOverBrowser ? 'drop-target' : ''}`}
           onDragOver={(e) => {
-            if (e.dataTransfer.types.includes('Files')) {
+            if (
+              e.dataTransfer.types.includes('Files') ||
+              e.dataTransfer.types.includes('text/lunity-node')
+            ) {
               e.preventDefault();
               setDragOverBrowser(true);
             }
@@ -295,6 +300,12 @@ export const ProjectBrowserPanel: React.FC = () => {
           onDragLeave={() => setDragOverBrowser(false)}
           onDrop={(e) => {
             setDragOverBrowser(false);
+            const nodeId = e.dataTransfer.getData('text/lunity-node');
+            if (nodeId) {
+              e.preventDefault();
+              void createPrefabFromNode(nodeId, currentFolder || 'Prefabs');
+              return;
+            }
             if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
               e.preventDefault();
               void handleImportFiles(e.dataTransfer.files);
@@ -382,6 +393,15 @@ export const ProjectBrowserPanel: React.FC = () => {
                   >
                     <Plus size={12} />
                     <span>Spawn in Scene</span>
+                  </button>
+                )}
+                {selectedKind === 'prefab' && (
+                  <button
+                    className="icon-btn"
+                    onClick={() => void openPrefabIsolation(selectedAsset.relPath)}
+                  >
+                    <Package size={12} />
+                    <span>Edit Prefab</span>
                   </button>
                 )}
                 {selectedKind === 'lushader' && (

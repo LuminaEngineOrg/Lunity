@@ -24,6 +24,15 @@ import {
   parseLuBenchAssetToNodes,
   parseLuShaderJson,
 } from '../core/luBenchBridge';
+import {
+  applyInstanceToPrefabFile,
+  createPrefabFromSubtree,
+  instantiatePrefabFile,
+  propagatePrefabToSceneNodes,
+  revertInstanceNodeToSource,
+  unpackPrefabSubtree,
+  type LunityPrefabFile,
+} from '../core/prefabSystem';
 import { buildTemplateScene, ProjectFS } from '../core/projectFs';
 import {
   collectSubtreeIds,
@@ -176,6 +185,17 @@ interface EditorState {
     errorPause: boolean;
   };
 
+  // Stage 6 — Prefabs, Variants & Isolation Mode
+  prefabCache: Record<string, LunityPrefabFile>;
+  prefabIsolation: {
+    prefabPath: string;
+    prefabName: string;
+    basePrefabPath?: string;
+    returnScene: LunitySceneDocument;
+    returnScenePath: string;
+    returnSelection: string[];
+  } | null;
+
   // Undo / Redo
   history: HistorySnapshot;
 
@@ -310,6 +330,19 @@ interface EditorState {
   setGameViewPatch: (patch: Partial<EditorState['gameView']>) => void;
   setConsolePrefs: (patch: Partial<EditorState['consolePrefs']>) => void;
 
+  // Actions — Stage 6 Prefabs & Variants
+  createPrefabFromNode: (
+    nodeId: string,
+    targetFolder?: string,
+    asVariant?: boolean
+  ) => Promise<void>;
+  openPrefabIsolation: (prefabPath: string) => Promise<void>;
+  exitPrefabIsolation: (saveChanges?: boolean) => Promise<void>;
+  applyPrefabOverrides: (nodeId: string) => Promise<void>;
+  revertPrefabOverrides: (nodeId: string) => Promise<void>;
+  unpackPrefabInstance: (nodeId: string) => void;
+  ensurePrefabLoaded: (prefabPath: string) => Promise<LunityPrefabFile | null>;
+
   // Actions — Undo / Redo & Console
   undo: () => void;
   redo: () => void;
@@ -396,13 +429,16 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     errorPause: true,
   },
 
+  prefabCache: {},
+  prefabIsolation: null,
+
   history: commandHistory.getSnapshot(),
 
   logs: [
     {
       id: 'boot-1',
       level: 'info',
-      message: `Lunity v0.6.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} · Play Mode & Game View ready`,
+      message: `Lunity v0.7.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} · Prefabs & Variants ready`,
       source: 'Lunity.Core',
       timestamp: Date.now(),
       count: 1,
@@ -659,7 +695,15 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         // Optional meta
       }
 
-      const spawnedNodes = parseLuBenchAssetToNodes(raw, relPath, spawnPosition, assetGuid);
+      let spawnedNodes: SceneNodeData[];
+      const parsedRaw = JSON.parse(raw) as Partial<LunityPrefabFile>;
+      if (parsedRaw.format === 'luprefab' && Array.isArray(parsedRaw.nodes)) {
+        const pf = parsedRaw as LunityPrefabFile;
+        set((s) => ({ prefabCache: { ...s.prefabCache, [relPath]: pf } }));
+        spawnedNodes = instantiatePrefabFile(pf, relPath, spawnPosition);
+      } else {
+        spawnedNodes = parseLuBenchAssetToNodes(raw, relPath, spawnPosition, assetGuid);
+      }
       if (spawnedNodes.length === 0) return;
 
       const prevSelection = [...get().selectedNodeIds];
@@ -1355,6 +1399,222 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setKeepPlayModeChanges: (keep) => set({ keepPlayModeChanges: keep }),
   setGameViewPatch: (patch) => set((s) => ({ gameView: { ...s.gameView, ...patch } })),
   setConsolePrefs: (patch) => set((s) => ({ consolePrefs: { ...s.consolePrefs, ...patch } })),
+
+  ensurePrefabLoaded: async (prefabPath) => {
+    const cached = get().prefabCache[prefabPath];
+    if (cached) return cached;
+    const root = get().projectRootPath;
+    if (!root) return null;
+    try {
+      const raw = await ProjectFS.readFile(root, prefabPath);
+      const parsed = JSON.parse(raw) as Partial<LunityPrefabFile>;
+      if (parsed.format === 'luprefab' && Array.isArray(parsed.nodes)) {
+        const pf = parsed as LunityPrefabFile;
+        set((s) => ({ prefabCache: { ...s.prefabCache, [prefabPath]: pf } }));
+        return pf;
+      }
+    } catch {
+      // ignore
+    }
+    return null;
+  },
+
+  createPrefabFromNode: async (nodeId, targetFolder = 'Prefabs', asVariant = false) => {
+    const root = get().projectRootPath;
+    const node = get().scene.nodes.find((n) => n.id === nodeId);
+    if (!root || !node) {
+      get().log('warn', 'Open a project and select a GameObject to create a Prefab.', 'Lunity.Prefabs');
+      return;
+    }
+
+    const basePrefabPath = asVariant ? node.prefabInstance?.prefabPath : undefined;
+    const safeName = (asVariant ? `${node.name}_Variant` : node.name)
+      .replace(/[^a-zA-Z0-9_-]+/g, '_')
+      .replace(/^_+|_+$/g, '') || 'Prefab';
+    const cleanDir = targetFolder.replace(/^\/+|\/+$/g, '') || 'Prefabs';
+    const relPath = `${cleanDir}/${safeName}.luprefab.json`;
+
+    const prefabDoc = createPrefabFromSubtree(
+      get().scene.nodes,
+      nodeId,
+      asVariant ? `${node.name} Variant` : node.name,
+      basePrefabPath
+    );
+
+    await ProjectFS.writeFile(root, relPath, JSON.stringify(prefabDoc, null, 2));
+    await ProjectFS.writeFile(
+      root,
+      `${relPath}.meta`,
+      JSON.stringify(createAssetMeta(relPath), null, 2)
+    );
+    const entries = await ProjectFS.readTree(root);
+
+    // Bind the scene subtree nodes to the newly created prefab
+    const prefabNodeIds = new Set(prefabDoc.nodes.map((n) => n.id));
+    set((s) => ({
+      projectEntries: entries,
+      prefabCache: { ...s.prefabCache, [relPath]: prefabDoc },
+      scene: {
+        ...s.scene,
+        nodes: s.scene.nodes.map((n) =>
+          prefabNodeIds.has(n.id)
+            ? {
+                ...n,
+                prefabInstance: {
+                  prefabPath: relPath,
+                  sourceNodeId: n.id,
+                  basePrefabPath,
+                },
+              }
+            : n
+        ),
+      },
+      sceneDirty: true,
+    }));
+    get().log(
+      'info',
+      asVariant
+        ? `Created Prefab Variant "${relPath}" (base: ${basePrefabPath ?? 'none'})`
+        : `Created Prefab "${relPath}" (${prefabDoc.nodes.length} node(s))`,
+      'Lunity.Prefabs'
+    );
+  },
+
+  openPrefabIsolation: async (prefabPath) => {
+    const pf = await get().ensurePrefabLoaded(prefabPath);
+    if (!pf) {
+      get().log('warn', `Cannot open prefab isolation for "${prefabPath}"`, 'Lunity.Prefabs');
+      return;
+    }
+    const existingIso = get().prefabIsolation;
+    const returnScene = existingIso
+      ? existingIso.returnScene
+      : (JSON.parse(JSON.stringify(get().scene)) as LunitySceneDocument);
+
+    const isoScene: LunitySceneDocument = {
+      format: 'luscene',
+      version: 1,
+      name: `[Prefab] ${pf.name}`,
+      environment: returnScene.environment,
+      nodes: JSON.parse(JSON.stringify(pf.nodes)) as SceneNodeData[],
+    };
+
+    set({
+      prefabIsolation: {
+        prefabPath,
+        prefabName: pf.name,
+        basePrefabPath: pf.basePrefabPath,
+        returnScene,
+        returnScenePath: existingIso ? existingIso.returnScenePath : get().activeScenePath,
+        returnSelection: existingIso ? existingIso.returnSelection : [...get().selectedNodeIds],
+      },
+      scene: isoScene,
+      selectedNodeIds: pf.rootNodeId ? [pf.rootNodeId] : [],
+    });
+    get().log('info', `Opened Prefab Isolation Mode: ${prefabPath}`, 'Lunity.Prefabs');
+  },
+
+  exitPrefabIsolation: async (saveChanges = true) => {
+    const iso = get().prefabIsolation;
+    if (!iso) return;
+
+    let restoredScene = iso.returnScene;
+    const root = get().projectRootPath;
+
+    if (saveChanges && root) {
+      const updatedNodes = JSON.parse(JSON.stringify(get().scene.nodes)) as SceneNodeData[];
+      const rootNode = updatedNodes.find((n) => n.parentId === null) ?? updatedNodes[0];
+      const updatedPrefab: LunityPrefabFile = {
+        format: 'luprefab',
+        version: 1,
+        name: rootNode?.name ?? iso.prefabName,
+        rootNodeId: rootNode?.id ?? '',
+        basePrefabPath: iso.basePrefabPath,
+        nodes: updatedNodes,
+      };
+      await ProjectFS.writeFile(root, iso.prefabPath, JSON.stringify(updatedPrefab, null, 2));
+      restoredScene = {
+        ...iso.returnScene,
+        nodes: propagatePrefabToSceneNodes(iso.returnScene.nodes, iso.prefabPath, updatedPrefab),
+      };
+      set((s) => ({
+        prefabCache: { ...s.prefabCache, [iso.prefabPath]: updatedPrefab },
+        sceneDirty: true,
+      }));
+      get().log(
+        'info',
+        `Saved Prefab "${iso.prefabPath}" and propagated changes to scene instances`,
+        'Lunity.Prefabs'
+      );
+    }
+
+    set({
+      prefabIsolation: null,
+      scene: restoredScene,
+      activeScenePath: iso.returnScenePath,
+      selectedNodeIds: iso.returnSelection,
+    });
+  },
+
+  applyPrefabOverrides: async (nodeId) => {
+    const root = get().projectRootPath;
+    const node = get().scene.nodes.find((n) => n.id === nodeId);
+    const prefabPath = node?.prefabInstance?.prefabPath;
+    if (!root || !node || !prefabPath) return;
+
+    const pf = await get().ensurePrefabLoaded(prefabPath);
+    if (!pf) return;
+
+    const updated = applyInstanceToPrefabFile(pf, node);
+    await ProjectFS.writeFile(root, prefabPath, JSON.stringify(updated, null, 2));
+
+    set((s) => ({
+      prefabCache: { ...s.prefabCache, [prefabPath]: updated },
+      scene: {
+        ...s.scene,
+        nodes: propagatePrefabToSceneNodes(s.scene.nodes, prefabPath, updated),
+      },
+      sceneDirty: true,
+    }));
+    get().log('info', `Applied overrides to "${prefabPath}"`, 'Lunity.Prefabs');
+  },
+
+  revertPrefabOverrides: async (nodeId) => {
+    const node = get().scene.nodes.find((n) => n.id === nodeId);
+    const prefabPath = node?.prefabInstance?.prefabPath;
+    const sourceNodeId = node?.prefabInstance?.sourceNodeId;
+    if (!node || !prefabPath || !sourceNodeId) return;
+
+    const pf = await get().ensurePrefabLoaded(prefabPath);
+    const src = pf?.nodes.find((n) => n.id === sourceNodeId);
+    if (!src) return;
+
+    const reverted = revertInstanceNodeToSource(node, src);
+    get().updateNodePatch(nodeId, reverted, `Revert Prefab (${node.name})`);
+    get().log('info', `Reverted "${node.name}" to prefab defaults`, 'Lunity.Prefabs');
+  },
+
+  unpackPrefabInstance: (nodeId) => {
+    const prevNodes = get().scene.nodes.map(cloneNode);
+    const unpacked = unpackPrefabSubtree(prevNodes, nodeId);
+    commandHistory.execute({
+      label: 'Unpack Prefab',
+      execute: () => {
+        set((s) => ({
+          scene: { ...s.scene, nodes: unpacked.map(cloneNode) },
+          sceneDirty: true,
+        }));
+      },
+      undo: () => {
+        set((s) => ({
+          scene: { ...s.scene, nodes: prevNodes.map(cloneNode) },
+          sceneDirty: true,
+        }));
+      },
+    });
+    set({ history: commandHistory.getSnapshot() });
+    get().log('info', 'Unpacked Prefab instance into regular GameObjects', 'Lunity.Prefabs');
+  },
 
   addComponentToSelected: (componentType) => {
     const selectedId = get().selectedNodeIds[0];

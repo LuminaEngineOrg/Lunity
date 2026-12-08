@@ -1,19 +1,23 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
   Clipboard,
   ClipboardPaste,
+  GitBranch,
+  Package,
   Plus,
   RotateCcw,
   Search,
   Trash2,
+  Unlink,
 } from 'lucide-react';
 import {
   DEFAULT_LAYERS,
   getComponentSchema,
   searchComponentSchemas,
 } from '../../core/componentRegistry';
+import { computePrefabOverrides } from '../../core/prefabSystem';
 import { roundEditorValue } from '../../core/viewportMath';
 import { useEditorStore } from '../../store/useEditorStore';
 
@@ -80,6 +84,8 @@ export const InspectorPanel: React.FC = () => {
   const selectedNodeIds = useEditorStore((s) => s.selectedNodeIds);
   const customTags = useEditorStore((s) => s.customTags);
   const componentClipboard = useEditorStore((s) => s.componentClipboard);
+  const prefabCache = useEditorStore((s) => s.prefabCache);
+  const prefabIsolation = useEditorStore((s) => s.prefabIsolation);
 
   const renameNode = useEditorStore((s) => s.renameNode);
   const updateNodePatch = useEditorStore((s) => s.updateNodePatch);
@@ -93,6 +99,12 @@ export const InspectorPanel: React.FC = () => {
   const copyComponent = useEditorStore((s) => s.copyComponent);
   const pasteComponentToSelected = useEditorStore((s) => s.pasteComponentToSelected);
   const addCustomTag = useEditorStore((s) => s.addCustomTag);
+  const ensurePrefabLoaded = useEditorStore((s) => s.ensurePrefabLoaded);
+  const openPrefabIsolation = useEditorStore((s) => s.openPrefabIsolation);
+  const applyPrefabOverrides = useEditorStore((s) => s.applyPrefabOverrides);
+  const revertPrefabOverrides = useEditorStore((s) => s.revertPrefabOverrides);
+  const createPrefabFromNode = useEditorStore((s) => s.createPrefabFromNode);
+  const unpackPrefabInstance = useEditorStore((s) => s.unpackPrefabInstance);
 
   const [addCompOpen, setAddCompOpen] = useState(false);
   const [compSearch, setCompSearch] = useState('');
@@ -107,6 +119,21 @@ export const InspectorPanel: React.FC = () => {
   const primary = selectedNodes[0] ?? null;
   const isMulti = selectedNodes.length > 1;
   const filteredSchemas = useMemo(() => searchComponentSchemas(compSearch), [compSearch]);
+
+  const prefabPath = primary?.prefabInstance?.prefabPath;
+  useEffect(() => {
+    if (prefabPath && !prefabCache[prefabPath]) {
+      void ensurePrefabLoaded(prefabPath);
+    }
+  }, [prefabPath, prefabCache, ensurePrefabLoaded]);
+
+  const prefabOverrides = useMemo(() => {
+    if (!primary?.prefabInstance) return [];
+    const pf = prefabCache[primary.prefabInstance.prefabPath];
+    const src = pf?.nodes.find((n) => n.id === primary.prefabInstance?.sourceNodeId);
+    if (!src) return [];
+    return computePrefabOverrides(primary, src, primary.parentId === null);
+  }, [primary, prefabCache]);
 
   if (!primary) {
     return (
@@ -264,6 +291,76 @@ export const InspectorPanel: React.FC = () => {
           ))}
         </div>
       </div>
+
+      {/* Stage 6 — Prefab Instance, Overrides & Variant Controls */}
+      {primary.prefabInstance && !prefabIsolation && (
+        <div className="inspector-section prefab-instance-card">
+          <div className="inspector-section-title">
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#7dd3fc' }}>
+              <Package size={12} />
+              Prefab Instance
+            </span>
+            {primary.prefabInstance.basePrefabPath && (
+              <span className="asset-badge-lu">Variant</span>
+            )}
+          </div>
+          <div className="tree-tag" style={{ marginBottom: 8 }}>
+            {primary.prefabInstance.prefabPath}
+          </div>
+
+          {prefabOverrides.length > 0 && (
+            <div className="prefab-overrides-box">
+              <div style={{ fontWeight: 700, fontSize: 11, color: '#8cb8ff', marginBottom: 4 }}>
+                Overrides ({prefabOverrides.length})
+              </div>
+              {prefabOverrides.map((diff) => (
+                <div key={diff.field} style={{ fontSize: 10, color: 'var(--text-main)' }}>
+                  • <strong>{diff.field}</strong>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+            <button
+              className="icon-btn primary"
+              onClick={() => void openPrefabIsolation(primary.prefabInstance!.prefabPath)}
+            >
+              Open Prefab
+            </button>
+            <button
+              className="icon-btn"
+              disabled={prefabOverrides.length === 0}
+              onClick={() => void applyPrefabOverrides(primary.id)}
+            >
+              Apply All
+            </button>
+            <button
+              className="icon-btn"
+              disabled={prefabOverrides.length === 0}
+              onClick={() => void revertPrefabOverrides(primary.id)}
+            >
+              Revert All
+            </button>
+            <button
+              className="icon-btn"
+              onClick={() => void createPrefabFromNode(primary.id, 'Prefabs', true)}
+              title="Create Prefab Variant inheriting from this prefab"
+            >
+              <GitBranch size={11} />
+              <span>Variant</span>
+            </button>
+            <button
+              className="icon-btn"
+              onClick={() => unpackPrefabInstance(primary.id)}
+              title="Unpack into regular independent GameObjects"
+            >
+              <Unlink size={11} />
+              <span>Unpack</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Transform Section with Draggable Scrubbers */}
       <div className="inspector-section">

@@ -172,6 +172,11 @@ export interface SceneNodeData {
     assetId?: string;
     meshData?: LuAssetMeshData;
   };
+  prefabInstance?: {
+    prefabPath: string;
+    sourceNodeId: string;
+    basePrefabPath?: string;
+  };
   shader?: LuShaderData;
   material?: {
     color: string;

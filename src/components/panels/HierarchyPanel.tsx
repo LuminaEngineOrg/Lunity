@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   Box,
   Camera,
   ChevronDown,
@@ -8,6 +9,7 @@ import {
   Eye,
   EyeOff,
   Lock,
+  Package,
   Plus,
   Search,
   Sun,
@@ -56,6 +58,7 @@ export const HierarchyPanel: React.FC = () => {
   const scene = useEditorStore((s) => s.scene);
   const sceneDirty = useEditorStore((s) => s.sceneDirty);
   const selectedNodeIds = useEditorStore((s) => s.selectedNodeIds);
+  const prefabIsolation = useEditorStore((s) => s.prefabIsolation);
 
   const selectNode = useEditorStore((s) => s.selectNode);
   const selectNodeRange = useEditorStore((s) => s.selectNodeRange);
@@ -66,6 +69,8 @@ export const HierarchyPanel: React.FC = () => {
   const renameNode = useEditorStore((s) => s.renameNode);
   const updateNodePatch = useEditorStore((s) => s.updateNodePatch);
   const requestFocusSelected = useEditorStore((s) => s.requestFocusSelected);
+  const createPrefabFromNode = useEditorStore((s) => s.createPrefabFromNode);
+  const exitPrefabIsolation = useEditorStore((s) => s.exitPrefabIsolation);
 
   const [search, setSearch] = useState('');
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
@@ -127,6 +132,7 @@ export const HierarchyPanel: React.FC = () => {
   };
 
   const iconForNode = (node: SceneNodeData) => {
+    if (node.prefabInstance) return <Package size={13} style={{ color: '#60a5fa' }} />;
     if (node.camera) return <Camera size={13} style={{ color: 'var(--accent)' }} />;
     if (node.light) return <Sun size={13} style={{ color: 'var(--accent-warn)' }} />;
     if (node.components.some((c) => c.type === 'AudioSourceComponent'))
@@ -178,6 +184,14 @@ export const HierarchyPanel: React.FC = () => {
         <div style={{ display: 'flex', gap: 3 }}>
           <button
             className="icon-btn"
+            title="Create Prefab (.luprefab.json) from selected GameObject"
+            disabled={selectedNodeIds.length !== 1 || Boolean(prefabIsolation)}
+            onClick={() => void createPrefabFromNode(selectedNodeIds[0])}
+          >
+            <Package size={12} />
+          </button>
+          <button
+            className="icon-btn"
             title="Duplicate Selected (Ctrl+D)"
             disabled={selectedNodeIds.length === 0}
             onClick={duplicateSelectedNodes}
@@ -194,6 +208,32 @@ export const HierarchyPanel: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {/* Prefab Isolation Mode Breadcrumb Banner */}
+      {prefabIsolation && (
+        <div className="prefab-isolation-banner">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+            <button
+              className="icon-btn"
+              title="Discard & return to Scene"
+              onClick={() => void exitPrefabIsolation(false)}
+            >
+              <ArrowLeft size={12} />
+            </button>
+            <Package size={13} style={{ color: '#60a5fa', flexShrink: 0 }} />
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <strong>{prefabIsolation.prefabName}</strong>
+            </span>
+          </div>
+          <button
+            className="icon-btn primary"
+            onClick={() => void exitPrefabIsolation(true)}
+            title="Save Prefab & propagate to all Scene instances"
+          >
+            Save &amp; Back
+          </button>
+        </div>
+      )}
 
       {/* Scene Root Header (drop here to unparent to root) */}
       <div
@@ -307,6 +347,7 @@ export const HierarchyPanel: React.FC = () => {
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
                       whiteSpace: 'nowrap',
+                      color: node.prefabInstance ? '#7dd3fc' : undefined,
                     }}
                   >
                     {node.name}
