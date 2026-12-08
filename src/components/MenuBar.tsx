@@ -4,6 +4,7 @@ import {
   FolderOpen,
   LayoutGrid,
   Moon,
+  PlugZap,
   Redo2,
   Save,
   Settings,
@@ -27,8 +28,10 @@ export const MenuBar: React.FC = () => {
   const activeProject = useEditorStore((s) => s.activeProject);
   const sceneDirty = useEditorStore((s) => s.sceneDirty);
   const layoutPreset = useEditorStore((s) => s.layoutPreset);
+  const liveLinkStatus = useEditorStore((s) => s.liveLinkStatus);
 
   const setTheme = useEditorStore((s) => s.setTheme);
+  const setLiveLinkModalOpen = useEditorStore((s) => s.setLiveLinkModalOpen);
   const setLanguage = useEditorStore((s) => s.setLanguage);
   const setSettingsOpen = useEditorStore((s) => s.setSettingsOpen);
   const setHubOpen = useEditorStore((s) => s.setHubOpen);
@@ -326,7 +329,7 @@ export const MenuBar: React.FC = () => {
         >
           <Box size={14} />
           <span>Lunity</span>
-          <span className="brand-version">v0.4</span>
+          <span className="brand-version">v0.5</span>
         </button>
 
         {menuDefs.map((m) => (
@@ -384,6 +387,15 @@ export const MenuBar: React.FC = () => {
       </div>
 
       <div className="menubar-right">
+        <button
+          className={`icon-btn ${liveLinkStatus === 'connected' ? 'primary' : ''}`}
+          onClick={() => setLiveLinkModalOpen(true)}
+          title="LuBench Live Link (ws://127.0.0.1:47822)"
+        >
+          <PlugZap size={13} />
+          <span>Live Link</span>
+        </button>
+
         <LayoutGrid size={13} style={{ color: 'var(--text-muted)' }} />
         <select
           className="select-compact"

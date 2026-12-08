@@ -11,6 +11,13 @@ import {
 import { CommandHistory, type HistorySnapshot } from '../core/history';
 import { createDefaultComponentProps, DEFAULT_TAGS } from '../core/componentRegistry';
 import {
+  applyLiveLinkPayloadToScene,
+  LunityLiveLinkConnection,
+  type LiveLinkHistoryEntry,
+  type LiveLinkPayload,
+  type LiveLinkStatus,
+} from '../core/liveLinkManager';
+import {
   classifyAssetKind,
   createAssetMeta,
   parseLuBenchAssetToNodes,
@@ -86,6 +93,20 @@ function safeWriteJson(key: string, value: unknown): void {
 
 const commandHistory = new CommandHistory(120);
 
+const liveLinkClient = new LunityLiveLinkConnection(
+  (status, info) => {
+    useEditorStore.setState({ liveLinkStatus: status });
+    if (info) {
+      useEditorStore
+        .getState()
+        .log(status === 'error' ? 'warn' : 'info', info, 'Lunity.LiveLink');
+    }
+  },
+  (payload) => {
+    useEditorStore.getState().receiveLiveLinkPayload(payload);
+  }
+);
+
 interface EditorState {
   engineVersion: string;
   settings: EditorSettings;
@@ -130,6 +151,11 @@ interface EditorState {
     focusToken: number;
     orientationRequest: { preset: OrientationPreset; token: number } | null;
   };
+
+  // Stage 4 — LuBench Live Link State
+  liveLinkStatus: LiveLinkStatus;
+  liveLinkModalOpen: boolean;
+  liveLinkHistory: LiveLinkHistoryEntry[];
 
   // Undo / Redo
   history: HistorySnapshot;
@@ -247,6 +273,14 @@ interface EditorState {
   requestFocusSelected: () => void;
   requestOrientationPreset: (preset: OrientationPreset) => void;
 
+  // Actions — LuBench Live Link
+  setLiveLinkModalOpen: (open: boolean) => void;
+  connectLiveLink: () => void;
+  disconnectLiveLink: () => void;
+  receiveLiveLinkPayload: (payload: LiveLinkPayload) => void;
+  revertLiveLinkEntry: (entryId: string) => void;
+  bakeLiveLinkToDisk: (entryId: string) => Promise<void>;
+
   // Actions — Undo / Redo & Console
   undo: () => void;
   redo: () => void;
@@ -312,13 +346,17 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     orientationRequest: null,
   },
 
+  liveLinkStatus: 'disconnected',
+  liveLinkModalOpen: false,
+  liveLinkHistory: [],
+
   history: commandHistory.getSnapshot(),
 
   logs: [
     {
       id: 'boot-1',
       level: 'info',
-      message: `Lunity v0.4.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} core attached · LuBench Asset Bridge ready`,
+      message: `Lunity v0.5.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} · LuBench Live Link ready`,
       source: 'Lunity.Core',
       timestamp: Date.now(),
       count: 1,
@@ -1137,6 +1175,77 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         orientationRequest: { preset, token: Date.now() },
       },
     }));
+  },
+
+  setLiveLinkModalOpen: (open) => set({ liveLinkModalOpen: open }),
+
+  connectLiveLink: () => {
+    const url = get().settings.liveLinkUrl || 'ws://127.0.0.1:47822';
+    liveLinkClient.connect(url, true);
+    get().log('info', `Connecting to LuBench Live Link at ${url}...`, 'Lunity.LiveLink');
+  },
+
+  disconnectLiveLink: () => {
+    liveLinkClient.disconnect();
+    get().log('info', 'Disconnected from LuBench Live Link', 'Lunity.LiveLink');
+  },
+
+  receiveLiveLinkPayload: (payload) => {
+    const prevSnapshot: LunitySceneDocument = JSON.parse(JSON.stringify(get().scene));
+    const applied = applyLiveLinkPayloadToScene(get().scene, payload);
+    if (applied.changedCount === 0) {
+      get().log('warn', applied.summary, 'Lunity.LiveLink');
+      return;
+    }
+
+    const entry: LiveLinkHistoryEntry = {
+      id: `ll-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      timestamp: Date.now(),
+      type: String(payload.type),
+      target: applied.target,
+      summary: applied.summary,
+      rawPayload: payload,
+      previousSceneSnapshot: prevSnapshot,
+    };
+
+    set((s) => ({
+      scene: applied.scene,
+      sceneDirty: true,
+      liveLinkHistory: [entry, ...s.liveLinkHistory].slice(0, 40),
+    }));
+    get().log('info', `[Live Link] ${applied.summary}`, 'Lunity.LiveLink');
+  },
+
+  revertLiveLinkEntry: (entryId) => {
+    const entry = get().liveLinkHistory.find((e) => e.id === entryId);
+    if (!entry) return;
+    set((s) => ({
+      scene: JSON.parse(JSON.stringify(entry.previousSceneSnapshot)) as LunitySceneDocument,
+      sceneDirty: true,
+      liveLinkHistory: s.liveLinkHistory.filter((e) => e.id !== entryId),
+    }));
+    get().log('info', `Reverted Live Link update (${entry.target})`, 'Lunity.LiveLink');
+  },
+
+  bakeLiveLinkToDisk: async (entryId) => {
+    const root = get().projectRootPath;
+    const entry = get().liveLinkHistory.find((e) => e.id === entryId);
+    if (!root || !entry) return;
+
+    const payload = entry.rawPayload;
+    const body = payload.data ?? payload.payload ?? payload;
+    const relPath =
+      payload.sourcePath ??
+      (payload.type === 'shader:update'
+        ? `Assets/Shaders/${entry.target.replace(/\s+/g, '_')}.lushader.json`
+        : `Assets/Models/${entry.target.replace(/\s+/g, '_')}.luasset.json`);
+
+    await ProjectFS.writeFile(root, relPath, JSON.stringify(body, null, 2));
+    const meta = createAssetMeta(relPath);
+    await ProjectFS.writeFile(root, `${relPath}.meta`, JSON.stringify(meta, null, 2));
+    const entries = await ProjectFS.readTree(root);
+    set({ projectEntries: entries });
+    get().log('info', `Baked Live Link asset to disk: ${relPath}`, 'Lunity.LiveLink');
   },
 
   addComponentToSelected: (componentType) => {

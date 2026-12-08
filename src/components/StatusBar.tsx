@@ -11,6 +11,8 @@ export const StatusBar: React.FC = () => {
   const history = useEditorStore((s) => s.history);
   const layoutPreset = useEditorStore((s) => s.layoutPreset);
   const logs = useEditorStore((s) => s.logs);
+  const liveLinkStatus = useEditorStore((s) => s.liveLinkStatus);
+  const setLiveLinkModalOpen = useEditorStore((s) => s.setLiveLinkModalOpen);
 
   const t = getTranslations(settings.language);
   const lastLog = logs[logs.length - 1];
@@ -49,9 +51,16 @@ export const StatusBar: React.FC = () => {
         <span>
           {t.status.layout}: {t.presets[layoutPreset]}
         </span>
-        <span>
-          <span className="status-dot warn" style={{ marginRight: 5 }} />
-          {t.status.liveLinkDisconnected}
+        <span
+          style={{ cursor: 'pointer' }}
+          onClick={() => setLiveLinkModalOpen(true)}
+          title="Click to configure LuBench Live Link"
+        >
+          <span
+            className={`status-dot ${liveLinkStatus === 'connected' ? '' : 'warn'}`}
+            style={{ marginRight: 5 }}
+          />
+          Live Link: {liveLinkStatus}
         </span>
       </div>
     </footer>
