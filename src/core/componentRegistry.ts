@@ -200,6 +200,24 @@ export const BUILTIN_COMPONENT_SCHEMAS: ComponentSchema[] = [
       { key: 'minScreenSize', label: 'Min Screen Size', kind: 'number', defaultValue: 0.01, min: 0, max: 1, step: 0.005 },
     ],
   },
+  {
+    type: 'NavMeshAgent',
+    category: 'Scripting',
+    description: 'Autonomous AI agent following baked NavMesh A* paths.',
+    fields: [
+      { key: 'speed', label: 'Move Speed', kind: 'number', defaultValue: 4.5, min: 0.5, max: 30, step: 0.2 },
+      { key: 'radius', label: 'Agent Radius', kind: 'number', defaultValue: 0.45, min: 0.1, max: 3, step: 0.05 },
+      { key: 'stoppingDistance', label: 'Stopping Dist', kind: 'number', defaultValue: 0.4, min: 0.05, step: 0.1 },
+    ],
+  },
+  {
+    type: 'NavMeshObstacle',
+    category: 'Scripting',
+    description: 'Dynamic or static obstacle carved out of NavMesh walkability.',
+    fields: [
+      { key: 'carve', label: 'Carve NavMesh', kind: 'boolean', defaultValue: true },
+    ],
+  },
 ];
 
 export const DEFAULT_TAGS = [

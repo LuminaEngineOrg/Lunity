@@ -269,6 +269,9 @@ interface EditorState {
   gameUiCanvas: GameUiCanvasDoc;
   uiDesignerModalOpen: boolean;
 
+  // Stage 16 — AI NavMesh & Visual Scripting
+  aiModalOpen: boolean;
+
   // Undo / Redo
   history: HistorySnapshot;
 
@@ -463,6 +466,9 @@ interface EditorState {
   updateGameUiCanvas: (doc: GameUiCanvasDoc) => void;
   saveGameUiToProject: () => Promise<void>;
 
+  // Actions — Stage 16 AI & Visual Scripting
+  setAiModalOpen: (open: boolean) => void;
+
   // Actions — Undo / Redo & Console
   undo: () => void;
   redo: () => void;
@@ -578,13 +584,15 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   gameUiCanvas: createDefaultGameUiCanvas(),
   uiDesignerModalOpen: false,
 
+  aiModalOpen: false,
+
   history: commandHistory.getSnapshot(),
 
   logs: [
     {
       id: 'boot-1',
       level: 'info',
-      message: `Lunity v0.16.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} · Game UI HUD Designer ready`,
+      message: `Lunity v0.17.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} · NavMesh AI & Event Graph ready`,
       source: 'Lunity.Core',
       timestamp: Date.now(),
       count: 1,
@@ -2051,6 +2059,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     set({ projectEntries: entries });
     get().log('info', `Saved Game UI Canvas to ${relPath}`, 'Lunity.UI');
   },
+
+  setAiModalOpen: (open) => set({ aiModalOpen: open }),
 
   addComponentToSelected: (componentType) => {
     const selectedId = get().selectedNodeIds[0];

@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { AiVisualScriptModal } from './components/AiVisualScriptModal';
 import { AnimationModal } from './components/AnimationModal';
 import { AudioMixerModal } from './components/AudioMixerModal';
 import { DockWorkspace } from './components/DockWorkspace';
@@ -171,6 +172,7 @@ export const App: React.FC = () => {
       <VfxEditorModal />
       <TerrainModal />
       <UiDesignerModal />
+      <AiVisualScriptModal />
     </div>
   );
 };

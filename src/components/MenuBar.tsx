@@ -46,6 +46,7 @@ export const MenuBar: React.FC = () => {
   const setVfxModalOpen = useEditorStore((s) => s.setVfxModalOpen);
   const setTerrainModalOpen = useEditorStore((s) => s.setTerrainModalOpen);
   const setUiDesignerModalOpen = useEditorStore((s) => s.setUiDesignerModalOpen);
+  const setAiModalOpen = useEditorStore((s) => s.setAiModalOpen);
   const startPlayMode = useEditorStore((s) => s.startPlayMode);
   const stopPlayMode = useEditorStore((s) => s.stopPlayMode);
   const togglePausePlayMode = useEditorStore((s) => s.togglePausePlayMode);
@@ -326,6 +327,12 @@ export const MenuBar: React.FC = () => {
             >
               <span>Game UI Canvas / HUD Designer...</span>
             </button>
+            <button
+              className="menu-item"
+              onClick={() => runAndClose(() => setAiModalOpen(true))}
+            >
+              <span>AI NavMesh Baker &amp; Visual Scripting...</span>
+            </button>
           </>
         );
       case 'window':
@@ -403,7 +410,7 @@ export const MenuBar: React.FC = () => {
         >
           <Box size={14} />
           <span>Lunity</span>
-          <span className="brand-version">v0.16</span>
+          <span className="brand-version">v0.17</span>
         </button>
 
         {menuDefs.map((m) => (
