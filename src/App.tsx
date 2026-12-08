@@ -5,6 +5,7 @@ import { AudioMixerModal } from './components/AudioMixerModal';
 import { BuildSettingsModal } from './components/BuildSettingsModal';
 import { DockWorkspace } from './components/DockWorkspace';
 import { EcosystemModal } from './components/EcosystemModal';
+import { HelpDocsModal } from './components/HelpDocsModal';
 import { InputEditorModal } from './components/InputEditorModal';
 import { LightingModal } from './components/LightingModal';
 import { LiveLinkModal } from './components/LiveLinkModal';
@@ -179,6 +180,7 @@ export const App: React.FC = () => {
       <ProfilerModal />
       <BuildSettingsModal />
       <EcosystemModal />
+      <HelpDocsModal />
     </div>
   );
 };

@@ -282,6 +282,9 @@ interface EditorState {
   // Stage 19 — Plugins, AI MCP Server & Health
   ecosystemModalOpen: boolean;
 
+  // Stage 20 — Demo Projects, Docs & Shortcuts
+  helpModalOpen: boolean;
+
   // Undo / Redo
   history: HistorySnapshot;
 
@@ -491,6 +494,10 @@ interface EditorState {
   // Actions — Stage 19 Ecosystem, Plugins & MCP
   setEcosystemModalOpen: (open: boolean) => void;
 
+  // Actions — Stage 20 Demo Projects & Docs
+  setHelpModalOpen: (open: boolean) => void;
+  loadDemoScene: (demoScene: LunitySceneDocument) => void;
+
   // Actions — Undo / Redo & Console
   undo: () => void;
   redo: () => void;
@@ -610,6 +617,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   profilerModalOpen: false,
   buildModalOpen: false,
   ecosystemModalOpen: false,
+  helpModalOpen: false,
 
   history: commandHistory.getSnapshot(),
 
@@ -617,7 +625,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     {
       id: 'boot-1',
       level: 'info',
-      message: `Lunity v0.20.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} · Plugins, MCP Server & Health Scanner ready`,
+      message: `Lunity v0.21.0 Release Candidate initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} · Full v0.1–v0.21 Roadmap Ready`,
       source: 'Lunity.Core',
       timestamp: Date.now(),
       count: 1,
@@ -2146,6 +2154,19 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   },
 
   setEcosystemModalOpen: (open) => set({ ecosystemModalOpen: open }),
+
+  setHelpModalOpen: (open) => set({ helpModalOpen: open }),
+  loadDemoScene: (demoScene) => {
+    commandHistory.clear();
+    set({
+      hubOpen: false,
+      scene: demoScene,
+      sceneDirty: true,
+      selectedNodeIds: demoScene.nodes[0] ? [demoScene.nodes[0].id] : [],
+      history: commandHistory.getSnapshot(),
+    });
+    get().log('info', `Loaded interactive demo scene "${demoScene.name}" (${demoScene.nodes.length} objects)`, 'Lunity.Demo');
+  },
 
   addComponentToSelected: (componentType) => {
     const selectedId = get().selectedNodeIds[0];

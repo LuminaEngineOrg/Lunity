@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  BookOpen,
   Box,
   FolderOpen,
   LayoutGrid,
@@ -50,6 +51,7 @@ export const MenuBar: React.FC = () => {
   const setProfilerModalOpen = useEditorStore((s) => s.setProfilerModalOpen);
   const setBuildModalOpen = useEditorStore((s) => s.setBuildModalOpen);
   const setEcosystemModalOpen = useEditorStore((s) => s.setEcosystemModalOpen);
+  const setHelpModalOpen = useEditorStore((s) => s.setHelpModalOpen);
   const startPlayMode = useEditorStore((s) => s.startPlayMode);
   const stopPlayMode = useEditorStore((s) => s.stopPlayMode);
   const togglePausePlayMode = useEditorStore((s) => s.togglePausePlayMode);
@@ -410,7 +412,7 @@ export const MenuBar: React.FC = () => {
         >
           <Box size={14} />
           <span>Lunity</span>
-          <span className="brand-version">v0.20</span>
+          <span className="brand-version">v0.21</span>
         </button>
 
         {menuDefs.map((m) => (
@@ -540,6 +542,14 @@ export const MenuBar: React.FC = () => {
           title={t.settingsModal.theme}
         >
           {settings.theme === 'dark' ? <Sun size={13} /> : <Moon size={13} />}
+        </button>
+
+        <button
+          className="icon-btn"
+          onClick={() => setHelpModalOpen(true)}
+          title="Demo Games, Onboarding & Shortcuts"
+        >
+          <BookOpen size={13} />
         </button>
 
         <button
