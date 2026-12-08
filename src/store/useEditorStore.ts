@@ -11,6 +11,14 @@ import {
 import { CommandHistory, type HistorySnapshot } from '../core/history';
 import { buildTemplateScene, ProjectFS } from '../core/projectFs';
 import type {
+  CameraProjection,
+  OrientationPreset,
+  PivotMode,
+  ShadingMode,
+  TransformSpace,
+  ViewportTool,
+} from '../core/viewportMath';
+import type {
   ConsoleLogEntry,
   ConsoleLogLevel,
   DockDropZone,
@@ -87,6 +95,26 @@ interface EditorState {
   focusedPanel: DockPanelId;
   maximizedPanel: DockPanelId | null;
 
+  // Stage 1 — Scene Viewport State
+  viewport: {
+    tool: ViewportTool;
+    space: TransformSpace;
+    pivotMode: PivotMode;
+    shadingMode: ShadingMode;
+    projection: CameraProjection;
+    showGrid: boolean;
+    showGizmos: boolean;
+    snapEnabled: boolean;
+    gridSnap: number;
+    angleSnap: number;
+    scaleSnap: number;
+    surfaceSnap: boolean;
+    vertexSnapActive: boolean;
+    flySpeed: number;
+    focusToken: number;
+    orientationRequest: { preset: OrientationPreset; token: number } | null;
+  };
+
   // Undo / Redo
   history: HistorySnapshot;
 
@@ -127,7 +155,33 @@ interface EditorState {
     axis: 'position' | 'rotation' | 'scale',
     value: [number, number, number]
   ) => void;
+  setNodeTransformLive: (
+    nodeId: string,
+    transform: {
+      position: [number, number, number];
+      rotation: [number, number, number];
+      scale: [number, number, number];
+    }
+  ) => void;
+  commitNodeTransform: (
+    nodeId: string,
+    before: {
+      position: [number, number, number];
+      rotation: [number, number, number];
+      scale: [number, number, number];
+    },
+    after: {
+      position: [number, number, number];
+      rotation: [number, number, number];
+      scale: [number, number, number];
+    }
+  ) => void;
   addComponentToSelected: (componentType: string) => void;
+
+  // Actions — Scene Viewport
+  setViewportPatch: (patch: Partial<EditorState['viewport']>) => void;
+  requestFocusSelected: () => void;
+  requestOrientationPreset: (preset: OrientationPreset) => void;
 
   // Actions — Undo / Redo & Console
   undo: () => void;
@@ -173,13 +227,32 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   focusedPanel: 'scene',
   maximizedPanel: null,
 
+  viewport: {
+    tool: 'move',
+    space: 'world',
+    pivotMode: 'pivot',
+    shadingMode: 'shaded',
+    projection: 'perspective',
+    showGrid: true,
+    showGizmos: true,
+    snapEnabled: false,
+    gridSnap: 0.5,
+    angleSnap: 15,
+    scaleSnap: 0.25,
+    surfaceSnap: false,
+    vertexSnapActive: false,
+    flySpeed: 10,
+    focusToken: 0,
+    orientationRequest: null,
+  },
+
   history: commandHistory.getSnapshot(),
 
   logs: [
     {
       id: 'boot-1',
       level: 'info',
-      message: `Lunity v0.1.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} core attached`,
+      message: `Lunity v0.2.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} core attached`,
       source: 'Lunity.Core',
       timestamp: Date.now(),
       count: 1,
@@ -571,6 +644,110 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       },
     });
     set({ history: commandHistory.getSnapshot() });
+  },
+
+  setNodeTransformLive: (nodeId, transform) => {
+    set((s) => ({
+      scene: {
+        ...s.scene,
+        nodes: s.scene.nodes.map((n) =>
+          n.id === nodeId
+            ? {
+                ...n,
+                transform: {
+                  position: [...transform.position],
+                  rotation: [...transform.rotation],
+                  scale: [...transform.scale],
+                },
+              }
+            : n
+        ),
+      },
+      sceneDirty: true,
+    }));
+  },
+
+  commitNodeTransform: (nodeId, before, after) => {
+    const target = get().scene.nodes.find((n) => n.id === nodeId);
+    if (!target) return;
+    const same =
+      JSON.stringify(before.position) === JSON.stringify(after.position) &&
+      JSON.stringify(before.rotation) === JSON.stringify(after.rotation) &&
+      JSON.stringify(before.scale) === JSON.stringify(after.scale);
+    if (same) return;
+
+    const prevSnap = {
+      position: [...before.position] as [number, number, number],
+      rotation: [...before.rotation] as [number, number, number],
+      scale: [...before.scale] as [number, number, number],
+    };
+    const nextSnap = {
+      position: [...after.position] as [number, number, number],
+      rotation: [...after.rotation] as [number, number, number],
+      scale: [...after.scale] as [number, number, number],
+    };
+
+    commandHistory.execute({
+      label: `Transform ${target.name}`,
+      execute: () => {
+        set((s) => ({
+          scene: {
+            ...s.scene,
+            nodes: s.scene.nodes.map((n) =>
+              n.id === nodeId
+                ? {
+                    ...n,
+                    transform: {
+                      position: [...nextSnap.position],
+                      rotation: [...nextSnap.rotation],
+                      scale: [...nextSnap.scale],
+                    },
+                  }
+                : n
+            ),
+          },
+          sceneDirty: true,
+        }));
+      },
+      undo: () => {
+        set((s) => ({
+          scene: {
+            ...s.scene,
+            nodes: s.scene.nodes.map((n) =>
+              n.id === nodeId
+                ? {
+                    ...n,
+                    transform: {
+                      position: [...prevSnap.position],
+                      rotation: [...prevSnap.rotation],
+                      scale: [...prevSnap.scale],
+                    },
+                  }
+                : n
+            ),
+          },
+          sceneDirty: true,
+        }));
+      },
+    });
+    set({ history: commandHistory.getSnapshot() });
+  },
+
+  setViewportPatch: (patch) => {
+    set((s) => ({ viewport: { ...s.viewport, ...patch } }));
+  },
+
+  requestFocusSelected: () => {
+    set((s) => ({ viewport: { ...s.viewport, focusToken: s.viewport.focusToken + 1 } }));
+  },
+
+  requestOrientationPreset: (preset) => {
+    set((s) => ({
+      viewport: {
+        ...s.viewport,
+        orientationRequest: { preset, token: Date.now() },
+      },
+    }));
   },
 
   addComponentToSelected: (componentType) => {

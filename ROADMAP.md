@@ -12,7 +12,7 @@
 | Этап | Версия | Фокус релиза | Статус |
 | :---: | :---: | :--- | :---: |
 | **0** | `v0.1` | Каркас IDE, Project Hub и модульный Dock-интерфейс | ✅ Выполнено |
-| **1** | `v0.2` | Scene Viewport, 3D-навигация и Gizmos | ⬜ Запланировано |
+| **1** | `v0.2` | Scene Viewport, 3D-навигация и Gizmos | ✅ Выполнено |
 | **2** | `v0.3` | Hierarchy, Inspector и Component System | ⬜ Запланировано |
 | **3** | `v0.4` | Project Browser, Asset Pipeline и прямая интеграция с LuBench | ⬜ Запланировано |
 | **4** | `v0.5` | LuBench Live Link и горячая синхронизация ассетов | ⬜ Запланировано |
@@ -46,14 +46,14 @@
 
 ---
 
-## Этап 1 — Scene Viewport, 3D-навигация и Gizmos (`v0.2`)
+## Этап 1 — Scene Viewport, 3D-навигация и Gizmos (`v0.2` — выполнено)
 
 Полноценное 3D-окно сцены с привычной для Unity-разработчиков эргономикой.
 
-- [ ] **Scene View поверх `LuminaEngine` (`Renderer` + `Scene`):** бесконечная адаптивная сетка (Infinite Grid), оси координат и кликабельный **Orientation Gizmo** (Top / Front / Right / Perspective ↔ Orthographic).
-- [ ] **Навигация камеры в стиле Unity:** `RMB + WASD / Q / E / Shift / Scroll` (свободный полёт), `Alt + LMB` (орбита), `MMB` (панорамирование), `F` (фокус на выделенном `GameObject`), двойной клик по объекту в Hierarchy.
-- [ ] **Инструменты трансформации (`Q / W / E / R`):** режимы Hand / Move / Rotate / Scale, переключение `Local / Global` и `Pivot / Center`, **Snapping** (Grid Snap, Vertex Snap `V`, Angle Snap, Surface Snap).
-- [ ] **Режимы отображения и Gizmos:** *Shaded*, *Wireframe*, *Shaded Wireframe*, *Albedo*, *Normals*; кликабельные иконки камер, источников света, аудио и коллайдеров в 3D-пространстве.
+- [x] **Scene View поверх `LuminaEngine` (`Renderer` + `Scene`):** бесконечная адаптивная сетка (Infinite Grid), оси координат и кликабельный **Orientation Gizmo** (Top / Front / Right / Perspective ↔ Orthographic).
+- [x] **Навигация камеры в стиле Unity:** `RMB + WASD / Q / E / Shift / Scroll` (свободный полёт), `Alt + LMB` (орбита), `MMB` (панорамирование), `F` (фокус на выделенном `GameObject`), двойной клик по объекту в Hierarchy.
+- [x] **Инструменты трансформации (`Q / W / E / R`):** режимы Hand / Move / Rotate / Scale, переключение `Local / Global` и `Pivot / Center`, **Snapping** (Grid Snap, Vertex Snap `V`, Angle Snap, Surface Snap).
+- [x] **Режимы отображения и Gizmos:** *Shaded*, *Wireframe*, *Shaded Wireframe*, *Albedo*, *Normals*; кликабельные иконки камер, источников света, аудио и коллайдеров в 3D-пространстве.
 
 ---
 

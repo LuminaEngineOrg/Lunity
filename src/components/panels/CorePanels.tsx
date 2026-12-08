@@ -15,43 +15,7 @@ import {
 import type { DockPanelId, SceneNodeData } from '../../core/types';
 import { useEditorStore } from '../../store/useEditorStore';
 import { getTranslations } from '../../utils/i18n';
-
-const ScenePreviewPanel: React.FC = () => {
-  const scene = useEditorStore((s) => s.scene);
-  const engineVersion = useEditorStore((s) => s.engineVersion);
-  const selectedNodeIds = useEditorStore((s) => s.selectedNodeIds);
-  const createSceneNode = useEditorStore((s) => s.createSceneNode);
-
-  return (
-    <div className="viewport-stage">
-      <div className="viewport-grid-bg" />
-      <div className="viewport-card">
-        <h3>Scene Viewport · {scene.name}</h3>
-        <p>
-          Lunity Stage 0 (v0.1) IDE Shell is active with{' '}
-          <strong>@lumina-engine/core v{engineVersion}</strong> attached. Full interactive 3D
-          Scene Viewport, Unity Fly/Orbit camera, Transform Gizmos &amp; Snapping arrive in Stage 1
-          (v0.2).
-        </p>
-        <div className="badge-row" style={{ marginBottom: 12 }}>
-          <span className="chip accent">Objects: {scene.nodes.length}</span>
-          <span className="chip">Selected: {selectedNodeIds.length}</span>
-          <span className="chip">Env: {scene.environment.preset}</span>
-        </div>
-        <div className="badge-row">
-          <button className="icon-btn primary" onClick={() => createSceneNode('box')}>
-            <Plus size={12} />
-            <span>Add Cube</span>
-          </button>
-          <button className="icon-btn" onClick={() => createSceneNode('sphere')}>
-            <Plus size={12} />
-            <span>Add Sphere</span>
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-};
+import { SceneViewportPanel } from './SceneViewportPanel';
 
 const GamePreviewPanel: React.FC = () => {
   const scene = useEditorStore((s) => s.scene);
@@ -81,6 +45,7 @@ const HierarchyPanel: React.FC = () => {
   const selectNode = useEditorStore((s) => s.selectNode);
   const createSceneNode = useEditorStore((s) => s.createSceneNode);
   const deleteSelectedNodes = useEditorStore((s) => s.deleteSelectedNodes);
+  const requestFocusSelected = useEditorStore((s) => s.requestFocusSelected);
 
   const iconForNode = (node: SceneNodeData) => {
     if (node.camera) return <Camera size={13} style={{ color: 'var(--accent)' }} />;
@@ -114,6 +79,10 @@ const HierarchyPanel: React.FC = () => {
               key={node.id}
               className={`tree-row ${selected ? 'selected' : ''}`}
               onClick={(e) => selectNode(node.id, e.ctrlKey || e.metaKey)}
+              onDoubleClick={() => {
+                selectNode(node.id, false);
+                requestFocusSelected();
+              }}
             >
               <div className="tree-row-main">
                 {iconForNode(node)}
@@ -302,7 +271,7 @@ const ConsolePanel: React.FC = () => {
 export function renderPanelContent(panelId: DockPanelId): React.ReactNode {
   switch (panelId) {
     case 'scene':
-      return <ScenePreviewPanel />;
+      return <SceneViewportPanel />;
     case 'game':
       return <GamePreviewPanel />;
     case 'hierarchy':
