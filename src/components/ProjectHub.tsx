@@ -5,7 +5,7 @@ import type { ProjectTemplateId } from '../core/types';
 import { useEditorStore } from '../store/useEditorStore';
 import { getTranslations } from '../utils/i18n';
 
-const TEMPLATES: ProjectTemplateId[] = ['empty-3d', 'first-person', 'physics-sandbox'];
+const TEMPLATES: ProjectTemplateId[] = ['zombie-fps', 'empty-3d', 'first-person', 'physics-sandbox'];
 
 export const ProjectHub: React.FC = () => {
   const hubOpen = useEditorStore((s) => s.hubOpen);
@@ -20,11 +20,11 @@ export const ProjectHub: React.FC = () => {
   const removeRecentProject = useEditorStore((s) => s.removeRecentProject);
   const log = useEditorStore((s) => s.log);
 
-  const [projectName, setProjectName] = useState('MyLuminaGame');
+  const [projectName, setProjectName] = useState('ZombieShooterFPS');
   const [location, setLocation] = useState(
-    isTauriRuntime() ? 'E:\\LunityProjects\\MyLuminaGame' : 'virtual://my-lumina-game'
+    isTauriRuntime() ? 'E:\\PRJCT\\~experiments\\luBench\\ZombieShooterProject' : 'virtual://zombie-shooter-fps'
   );
-  const [template, setTemplate] = useState<ProjectTemplateId>('empty-3d');
+  const [template, setTemplate] = useState<ProjectTemplateId>('zombie-fps');
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -132,6 +132,54 @@ export const ProjectHub: React.FC = () => {
             <h4 style={{ margin: '0 0 12px', fontSize: 12, textTransform: 'uppercase', color: 'var(--text-muted)' }}>
               {t.hub.recentProjects}
             </h4>
+
+            <div
+              className="recent-card"
+              style={{
+                borderColor: 'var(--accent)',
+                background: 'rgba(79, 140, 255, 0.08)',
+              }}
+            >
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: 700, fontSize: 13 }}>🔫 Zombie FPS — Pistol vs Zombies</div>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
+                  Main Camera + 3D Pistol Rig + 5 Zombies + Scripts + Prefab
+                </div>
+                <div style={{ display: 'flex', gap: 6, marginTop: 5 }}>
+                  <span className="chip accent">Playable in Editor</span>
+                  <span className="chip">zombie-fps</span>
+                </div>
+              </div>
+              <button
+                className="icon-btn primary"
+                disabled={busy}
+                onClick={async () => {
+                  setErrorMsg(null);
+                  setBusy(true);
+                  try {
+                    const targetPath = nativeFs
+                      ? 'E:\\PRJCT\\~experiments\\luBench\\ZombieShooterProject'
+                      : `virtual://zombie-fps-${Date.now().toString(36)}`;
+                    if (nativeFs) {
+                      try {
+                        await openProject(targetPath);
+                        return;
+                      } catch {
+                        // Fall back to creating if not yet on disk
+                      }
+                    }
+                    await createProject(targetPath, 'ZombieShooterFPS', 'zombie-fps');
+                  } catch (err) {
+                    setErrorMsg(String(err));
+                    log('error', String(err), 'Lunity.Hub');
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                {t.hub.open}
+              </button>
+            </div>
 
             {recentProjects.length === 0 ? (
               <div

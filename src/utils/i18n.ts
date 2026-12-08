@@ -169,6 +169,10 @@ const EN: Translations = {
         title: 'Vehicle / Physics Sandbox',
         desc: 'Physics test arena with Vehicle Chassis RigidBody, Test Ramp, and LuminaEngine physics setup.',
       },
+      'zombie-fps': {
+        title: 'Zombie FPS (Pistol vs Zombies)',
+        desc: 'Playable first-person shooter with 3D Pistol Rig, approaching Zombies with headshot hitboxes, TypeScript scripts, Prefab & live HUD.',
+      },
     },
   },
   settingsModal: {
@@ -280,6 +284,10 @@ const RU: Translations = {
         title: 'Физика / Транспорт',
         desc: 'Тестовая физическая площадка с шасси RigidBody, рампой и настройками физики LuminaEngine.',
       },
+      'zombie-fps': {
+        title: 'Зомби-шутер (FPS с пистолетом)',
+        desc: 'Готовая игра от первого лица: 3D-пистолет, волны зомби с хедшотами, скрипты ZombieFpsPlayer.ts и ZombieAI.ts, префаб и HUD.',
+      },
     },
   },
   settingsModal: {
@@ -390,6 +398,10 @@ const DE: Translations = {
       'physics-sandbox': {
         title: 'Fahrzeug- / Physik-Sandbox',
         desc: 'Physik-Arena mit Fahrzeug-Chassis (RigidBody), Rampe und LuminaEngine-Physik-Setup.',
+      },
+      'zombie-fps': {
+        title: 'Zombie FPS (Pistole vs Zombies)',
+        desc: 'Spielbarer Ego-Shooter mit 3D-Pistole, angreifenden Zombies mit Kopfschuss-Hitbox, TypeScript-Skripten, Prefab & HUD.',
       },
     },
   },

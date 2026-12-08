@@ -1,7 +1,7 @@
 export type ThemeMode = 'dark' | 'light';
 export type LanguageCode = 'en' | 'ru' | 'de';
 
-export type ProjectTemplateId = 'empty-3d' | 'first-person' | 'physics-sandbox';
+export type ProjectTemplateId = 'empty-3d' | 'first-person' | 'physics-sandbox' | 'zombie-fps';
 
 export type DockPanelId =
   | 'scene'

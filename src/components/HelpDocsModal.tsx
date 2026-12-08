@@ -26,6 +26,7 @@ export const HelpDocsModal: React.FC = () => {
   const open = useEditorStore((s) => s.helpModalOpen);
   const setHelpModalOpen = useEditorStore((s) => s.setHelpModalOpen);
   const loadDemoScene = useEditorStore((s) => s.loadDemoScene);
+  const createProject = useEditorStore((s) => s.createProject);
 
   const [tab, setTab] = useState<'demos' | 'shortcuts'>('demos');
 
@@ -44,10 +45,11 @@ export const HelpDocsModal: React.FC = () => {
       const trail = buildVfxSceneNode(VFX_PRESETS.trail);
       loadDemoScene({ ...base, nodes: [...base.nodes, track, trail, ...trees] });
     } else if (kind === 'fps') {
-      const base = buildTemplateScene('first-person', 'FPS_Arena_Demo');
-      const fire = buildVfxSceneNode(VFX_PRESETS.fire);
-      fire.transform.position = [-3.5, 0.2, -3.5];
-      loadDemoScene({ ...base, nodes: [...base.nodes, fire] });
+      void createProject(
+        `virtual://zombie-fps-demo-${Date.now().toString(36)}`,
+        'ZombieShooterFPS',
+        'zombie-fps'
+      );
     } else {
       const base = buildTemplateScene('empty-3d', 'Platformer_Island_Demo');
       const terrain = buildTerrainSceneNode({
@@ -120,9 +122,9 @@ export const HelpDocsModal: React.FC = () => {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   <Crosshair size={20} style={{ color: '#38bdf8' }} />
                   <div>
-                    <strong>Tactical FPS Arena</strong>
+                    <strong>Zombie FPS — Pistol vs Zombies (Playable)</strong>
                     <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                      First-Person CapsuleController + Cover Props + Campfire VFX + NavMesh-ready layout.
+                      First-Person Camera + 3D Pistol Rig + 5 Zombies (Walker/Runner/Brute) + ZombieFpsPlayer.ts &amp; ZombieAI.ts + Live HUD.
                     </div>
                   </div>
                 </div>

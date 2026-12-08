@@ -3,6 +3,10 @@ import {
   SAMPLE_LUBENCH_CRATE_ASSET,
   SAMPLE_LUBENCH_HOLO_SHADER,
 } from './luBenchBridge';
+import {
+  buildZombieFpsInitialFiles,
+  buildZombieFpsScene,
+} from './zombieFpsProject';
 import type {
   FsEntry,
   LunityProjectManifest,
@@ -29,6 +33,9 @@ export function buildTemplateScene(
   template: ProjectTemplateId,
   sceneName = 'Main'
 ): LunitySceneDocument {
+  if (template === 'zombie-fps') {
+    return buildZombieFpsScene(sceneName);
+  }
   const baseNodes: LunitySceneDocument['nodes'] = [
     {
       id: 'node-main-camera',
@@ -288,6 +295,27 @@ export function buildTemplateScene(
 export function buildTemplateInitialFiles(
   template: ProjectTemplateId
 ): Array<[string, string]> {
+  if (template === 'zombie-fps') {
+    return [
+      ...buildZombieFpsInitialFiles(),
+      [
+        'Assets/Models/LuminaCrate.luasset.json',
+        JSON.stringify(SAMPLE_LUBENCH_CRATE_ASSET, null, 2),
+      ],
+      [
+        'Assets/Models/LuminaCrate.luasset.json.meta',
+        JSON.stringify(createAssetMeta('Assets/Models/LuminaCrate.luasset.json'), null, 2),
+      ],
+      [
+        'Assets/Shaders/HoloPulse.lushader.json',
+        JSON.stringify(SAMPLE_LUBENCH_HOLO_SHADER, null, 2),
+      ],
+      [
+        'Assets/Shaders/HoloPulse.lushader.json.meta',
+        JSON.stringify(createAssetMeta('Assets/Shaders/HoloPulse.lushader.json'), null, 2),
+      ],
+    ];
+  }
   const sceneDoc = buildTemplateScene(template, 'Main');
   const starterScript =
     template === 'first-person'

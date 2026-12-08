@@ -35,6 +35,37 @@ export interface GameStatsSnapshot {
   simTime: number;
 }
 
+export interface RuntimeHudState {
+  active?: boolean;
+  hp?: number;
+  maxHp?: number;
+  ammo?: number;
+  magSize?: number;
+  reloading?: boolean;
+  wave?: number;
+  kills?: number;
+  score?: number;
+  showCrosshair?: boolean;
+  hitmarker?: 'none' | 'body' | 'head';
+  damageFlash?: number;
+  toast?: string;
+  gameOver?: boolean;
+  hint?: string;
+}
+
+export interface LunityRuntimeContext {
+  engine: LuminaEngine;
+  scene: THREE.Scene | null;
+  canvas: HTMLCanvasElement | null;
+  camera: THREE.Camera | null;
+  nodeMap: Map<string, GameObject>;
+  nodeByName: Map<string, GameObject>;
+  isPlaying: () => boolean;
+  setHud: (patch: Partial<RuntimeHudState>) => void;
+  log: (level: 'info' | 'warn' | 'error', msg: string) => void;
+  shared: Record<string, unknown>;
+}
+
 function buildPrimitiveGeometry(primitive: SceneNodeData['primitive']): THREE.BufferGeometry {
   switch (primitive) {
     case 'sphere':
@@ -59,7 +90,9 @@ export interface MountedRuntimeSession {
   engine: LuminaEngine;
   nodeMap: Map<string, GameObject>;
   animatedShaders: THREE.ShaderMaterial[];
+  runtimeContext: LunityRuntimeContext;
   stepFixed: (fixedDt?: number) => void;
+  syncCamera: () => void;
   getStats: (fps: number, frameTimeMs: number) => GameStatsSnapshot;
   dispose: () => void;
 }
@@ -77,6 +110,9 @@ export function mountLuminaRuntime(
     headless?: boolean;
     gravity?: [number, number, number];
     scriptRegistry?: Record<string, CompiledScriptRecord>;
+    isPlaying?: () => boolean;
+    onHudUpdate?: (patch: Partial<RuntimeHudState>) => void;
+    onLog?: (level: 'info' | 'warn' | 'error', msg: string) => void;
   } = {}
 ): MountedRuntimeSession {
   const headless = options.headless ?? !canvas;
@@ -121,8 +157,16 @@ export function mountLuminaRuntime(
   }
 
   const nodeMap = new Map<string, GameObject>();
+  const nodeByName = new Map<string, GameObject>();
   const animatedShaders: THREE.ShaderMaterial[] = [];
+  const pendingScripts: Array<{
+    go: GameObject;
+    node: SceneNodeData;
+    type: string;
+    props: Record<string, unknown>;
+  }> = [];
 
+  // Pass 1: Create GameObjects, meshes, lights, physics & built-in components
   for (const node of sceneDoc.nodes) {
     if (!node.active) continue;
 
@@ -173,10 +217,17 @@ export function mountLuminaRuntime(
       const mesh = new THREE.Mesh(geo, mat);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
+      mesh.userData.lunityNodeId = node.id;
+      mesh.userData.lunityTag = node.tag;
+      mesh.userData.lunityName = node.name;
       meshOrGroup = mesh;
     }
 
     const go = new GameObject(node.name, node.tag);
+    go.transform.name = node.name;
+    go.transform.userData.lunityNodeId = node.id;
+    go.transform.userData.lunityTag = node.tag;
+    go.transform.userData.gameObject = go;
     go.transform.position.set(...node.transform.position);
     go.transform.rotation.set(
       node.transform.rotation[0] * DEG2RAD,
@@ -186,6 +237,7 @@ export function mountLuminaRuntime(
     go.transform.scale.set(...node.transform.scale);
     go.transform.visible = node.visible;
     if (meshOrGroup instanceof THREE.Mesh) {
+      meshOrGroup.userData.gameObject = go;
       go.transform.add(meshOrGroup);
     }
 
@@ -202,8 +254,12 @@ export function mountLuminaRuntime(
         dir.castShadow = node.light.castShadow;
         light = dir;
       }
-      light.position.set(...node.transform.position);
-      activeScene.addLight(light);
+      if (node.parentId) {
+        go.transform.add(light);
+      } else {
+        light.position.set(...node.transform.position);
+        activeScene.addLight(light);
+      }
     }
 
     // Attach built-in LuminaEngine components (colliders before RigidBody so RigidBody binds them)
@@ -256,22 +312,12 @@ export function mountLuminaRuntime(
       } else if (cmp.type === 'CameraComponent') {
         go.addComponent(CameraComponent, {
           fov: Number(cmp.props.fov ?? node.camera?.fov ?? 60),
-          near: Number(cmp.props.near ?? node.camera?.near ?? 0.1),
+          near: Number(cmp.props.near ?? node.camera?.near ?? 0.05),
           far: Number(cmp.props.far ?? node.camera?.far ?? 1000),
           active: Boolean(cmp.props.isMain ?? node.camera?.isMain),
         });
       } else if (options.scriptRegistry && options.scriptRegistry[cmp.type]?.ComponentClass) {
-        const scriptRec = options.scriptRegistry[cmp.type];
-        const Cls = scriptRec.ComponentClass!;
-        const inst = go.addComponent(Cls);
-        // Hydrate serialized properties onto the live component instance
-        for (const [k, v] of Object.entries(cmp.props ?? {})) {
-          (inst as unknown as Record<string, unknown>)[k] = v;
-        }
-        const maybeStart = (inst as unknown as { onStart?: () => void }).onStart;
-        if (typeof maybeStart === 'function') {
-          maybeStart.call(inst);
-        }
+        pendingScripts.push({ go, node, type: cmp.type, props: cmp.props ?? {} });
       }
     }
 
@@ -288,26 +334,89 @@ export function mountLuminaRuntime(
 
     engine.addGameObject(go);
     nodeMap.set(node.id, go);
+    nodeByName.set(node.name, go);
   }
 
-  // Position fallback renderer camera to match the Main Camera node
+  // Pass 2: Wire true parent-child transform hierarchy in Three.js scene graph
+  for (const node of sceneDoc.nodes) {
+    if (!node.parentId) continue;
+    const childGo = nodeMap.get(node.id);
+    const parentGo = nodeMap.get(node.parentId);
+    if (childGo && parentGo && childGo !== parentGo) {
+      parentGo.transform.add(childGo.transform);
+    }
+  }
+
+  // Locate Main Camera node & GameObject
   const mainCamNode =
     sceneDoc.nodes.find((n) => n.camera?.isMain) ?? sceneDoc.nodes.find((n) => n.camera);
-  if (engine.renderer?.camera) {
-    if (mainCamNode) {
-      engine.renderer.camera.position.set(...mainCamNode.transform.position);
-      engine.renderer.camera.rotation.set(
-        mainCamNode.transform.rotation[0] * DEG2RAD,
-        mainCamNode.transform.rotation[1] * DEG2RAD,
-        mainCamNode.transform.rotation[2] * DEG2RAD
-      );
-      if (engine.renderer.camera instanceof THREE.PerspectiveCamera) {
-        engine.renderer.camera.fov = mainCamNode.camera?.fov ?? 60;
-        engine.renderer.camera.updateProjectionMatrix();
+  const mainCamGo = mainCamNode ? nodeMap.get(mainCamNode.id) ?? null : null;
+
+  const camWorldPos = new THREE.Vector3();
+  const camWorldQuat = new THREE.Quaternion();
+
+  const syncCamera = () => {
+    const cam = engine.renderer?.camera;
+    if (!cam) return;
+    if (mainCamGo) {
+      mainCamGo.transform.updateWorldMatrix(true, false);
+      mainCamGo.transform.getWorldPosition(camWorldPos);
+      mainCamGo.transform.getWorldQuaternion(camWorldQuat);
+      cam.position.copy(camWorldPos);
+      cam.quaternion.copy(camWorldQuat);
+      if (cam instanceof THREE.PerspectiveCamera) {
+        const targetFov = mainCamNode?.camera?.fov ?? 60;
+        const targetNear = Math.min(0.05, mainCamNode?.camera?.near ?? 0.05);
+        const targetFar = mainCamNode?.camera?.far ?? 1000;
+        if (cam.fov !== targetFov || cam.near !== targetNear || cam.far !== targetFar) {
+          cam.fov = targetFov;
+          cam.near = targetNear;
+          cam.far = targetFar;
+          cam.updateProjectionMatrix();
+        }
       }
+      cam.updateMatrixWorld(true);
     } else {
-      engine.renderer.camera.position.set(0, 4, 9);
-      engine.renderer.camera.lookAt(0, 0.5, 0);
+      cam.position.set(0, 4, 9);
+      cam.lookAt(0, 0.5, 0);
+    }
+  };
+  syncCamera();
+
+  const runtimeContext: LunityRuntimeContext = {
+    engine,
+    scene: activeScene?.threeScene ?? null,
+    canvas,
+    camera: engine.renderer?.camera ?? null,
+    nodeMap,
+    nodeByName,
+    isPlaying: options.isPlaying ?? (() => true),
+    setHud: (patch) => options.onHudUpdate?.(patch),
+    log: (level, msg) => options.onLog?.(level, msg),
+    shared: {},
+  };
+
+  // Pass 3: Instantiate & start user Component scripts after full hierarchy exists
+  const startedInstances: Array<{ onDestroy?: () => void }> = [];
+  for (const item of pendingScripts) {
+    const scriptRec = options.scriptRegistry?.[item.type];
+    if (!scriptRec?.ComponentClass) continue;
+    const inst = item.go.addComponent(scriptRec.ComponentClass);
+    const bag = inst as unknown as Record<string, unknown>;
+    bag.runtime = runtimeContext;
+    for (const [k, v] of Object.entries(item.props)) {
+      bag[k] = v;
+    }
+    startedInstances.push(inst as unknown as { onDestroy?: () => void });
+  }
+  for (const inst of startedInstances) {
+    const maybeStart = (inst as unknown as { onStart?: () => void }).onStart;
+    if (typeof maybeStart === 'function') {
+      try {
+        maybeStart.call(inst);
+      } catch (err) {
+        options.onLog?.('error', `Script onStart error: ${String(err)}`);
+      }
     }
   }
 
@@ -322,10 +431,15 @@ export function mountLuminaRuntime(
       for (const comp of go.components) {
         const onUpd = (comp as unknown as { onUpdate?: (dt: number) => void }).onUpdate;
         if (typeof onUpd === 'function') {
-          onUpd.call(comp, fixedDt);
+          try {
+            onUpd.call(comp, fixedDt);
+          } catch (err) {
+            options.onLog?.('error', `Script onUpdate error: ${String(err)}`);
+          }
         }
       }
     }
+    syncCamera();
     for (const sm of animatedShaders) {
       if (sm.uniforms.uTime) sm.uniforms.uTime.value = simTime;
     }
@@ -346,6 +460,15 @@ export function mountLuminaRuntime(
   };
 
   const dispose = () => {
+    for (const inst of startedInstances) {
+      if (typeof inst.onDestroy === 'function') {
+        try {
+          inst.onDestroy();
+        } catch {
+          // Ignore script teardown error
+        }
+      }
+    }
     try {
       engine.stop();
       engine.renderer?.dispose();
@@ -358,7 +481,9 @@ export function mountLuminaRuntime(
     engine,
     nodeMap,
     animatedShaders,
+    runtimeContext,
     stepFixed,
+    syncCamera,
     getStats,
     dispose,
   };
