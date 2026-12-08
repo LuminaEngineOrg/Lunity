@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { AiVisualScriptModal } from './components/AiVisualScriptModal';
 import { AnimationModal } from './components/AnimationModal';
 import { AudioMixerModal } from './components/AudioMixerModal';
+import { BuildSettingsModal } from './components/BuildSettingsModal';
 import { DockWorkspace } from './components/DockWorkspace';
 import { InputEditorModal } from './components/InputEditorModal';
 import { LightingModal } from './components/LightingModal';
@@ -175,6 +176,7 @@ export const App: React.FC = () => {
       <UiDesignerModal />
       <AiVisualScriptModal />
       <ProfilerModal />
+      <BuildSettingsModal />
     </div>
   );
 };

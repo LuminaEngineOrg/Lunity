@@ -48,6 +48,7 @@ export const MenuBar: React.FC = () => {
   const setUiDesignerModalOpen = useEditorStore((s) => s.setUiDesignerModalOpen);
   const setAiModalOpen = useEditorStore((s) => s.setAiModalOpen);
   const setProfilerModalOpen = useEditorStore((s) => s.setProfilerModalOpen);
+  const setBuildModalOpen = useEditorStore((s) => s.setBuildModalOpen);
   const startPlayMode = useEditorStore((s) => s.startPlayMode);
   const stopPlayMode = useEditorStore((s) => s.stopPlayMode);
   const togglePausePlayMode = useEditorStore((s) => s.togglePausePlayMode);
@@ -376,31 +377,16 @@ export const MenuBar: React.FC = () => {
           <>
             <button
               className="menu-item"
-              onClick={() =>
-                runAndClose(() =>
-                  log(
-                    'info',
-                    'Build Pipeline (Web / Desktop / Mobile) is scheduled for Stage 18 (v0.19).',
-                    'Lunity.Build'
-                  )
-                )
-              }
+              onClick={() => runAndClose(() => setBuildModalOpen(true))}
             >
-              <span>{t.actions.buildSettings}</span>
+              <span>Build Settings (Web / Desktop / Mobile)...</span>
+              <span className="menu-shortcut">Ctrl+Shift+B</span>
             </button>
             <button
               className="menu-item"
-              onClick={() =>
-                runAndClose(() =>
-                  log(
-                    'info',
-                    'Web HTML5/PWA export pipeline is scheduled for Stage 18 (v0.19).',
-                    'Lunity.Build'
-                  )
-                )
-              }
+              onClick={() => runAndClose(() => setBuildModalOpen(true))}
             >
-              <span>{t.actions.buildWeb}</span>
+              <span>Export Autonomous HTML5 / PWA Game</span>
             </button>
           </>
         );
@@ -417,7 +403,7 @@ export const MenuBar: React.FC = () => {
         >
           <Box size={14} />
           <span>Lunity</span>
-          <span className="brand-version">v0.18</span>
+          <span className="brand-version">v0.19</span>
         </button>
 
         {menuDefs.map((m) => (

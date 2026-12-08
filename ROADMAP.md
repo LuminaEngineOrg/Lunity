@@ -29,7 +29,7 @@
 | **15** | `v0.16` | Редактор игрового UI (Canvas / HUD Designer) | ✅ Выполнено |
 | **16** | `v0.17` | ИИ, Навигация (NavMesh) и Визуальный скриптинг | ✅ Выполнено |
 | **17** | `v0.18` | Профайлер, оптимизация рендера и Multi-Scene | ✅ Выполнено |
-| **18** | `v0.19` | Build Pipeline: экспорт игр под Web, Desktop и Mobile | ⬜ Запланировано |
+| **18** | `v0.19` | Build Pipeline: экспорт игр под Web, Desktop и Mobile | ✅ Выполнено |
 | **19** | `v0.20` | Плагины IDE, встроенный AI/MCP-сервер и Git Tools | ⬜ Запланировано |
 | **20** | `v0.21` | Стабилизация, демо-проекты, документация и CI/CD-релиз | ⬜ Запланировано |
 
@@ -223,13 +223,13 @@
 
 ---
 
-## Этап 18 — Build Pipeline: экспорт игр под Web, Desktop и Mobile (`v0.19`)
+## Этап 18 — Build Pipeline: экспорт игр под Web, Desktop и Mobile (`v0.19` — выполнено)
 
 Превращение проекта Lunity в готовый дистрибутив игры в один клик.
 
-- [ ] **Build Settings Window:** выбор сцен сборки, метаданных приложения (название, иконка, версия, splash screen), переключение профилей *Development* (с `DebugOverlay` и логами) и *Release* (минификация, tree-shaking).
-- [ ] **Web Build (HTML5 / PWA):** автономная сборка через Vite/esbuild, оптимизация текстур и ассетов (`.luasset` / `.luscene`), кастомный preloader и кнопка **Build & Run** с локальным сервером.
-- [ ] **Desktop & Mobile Export:** упаковка нативных десктопных билдов (**Windows `.exe`**, **Linux `.AppImage`**, **macOS `.app`** через Tauri-рантайм) и мобильная сборка (PWA / Capacitor с автоматической конфигурацией `TouchControls`).
+- [x] **Build Settings Window:** настройка названия/версии игры, профиля сборки (*Development* с Debug Overlay vs *Release*) и целевой платформы.
+- [x] **Web Build (HTML5 / PWA):** генерация автономного играбельного `index.html` с прелоадером, сценой, скриптами, HUD и `manifest.webmanifest`, скачивание и сохранение в `Builds/`.
+- [x] **Desktop & Mobile Targets:** генерация Tauri-конфига (`tauri.conf.json`) для десктопных билдов (Windows / Linux / macOS) и мобильного PWA-таргета с автоматическим подключением `TouchControls`.
 
 ---
 

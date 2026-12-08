@@ -38,6 +38,7 @@ import {
   type GameUiCanvasDoc,
 } from '../core/uiCanvasSystem';
 import { buildVfxSceneNode, type VfxEmitterConfig } from '../core/vfxStudio';
+import type { BuildArtifactBundle } from '../core/buildPipeline';
 import {
   createDefaultAudioMixer,
   type AudioMixerState,
@@ -275,6 +276,9 @@ interface EditorState {
   // Stage 17 — Performance Profiler & Multi-Scene
   profilerModalOpen: boolean;
 
+  // Stage 18 — Build Pipeline
+  buildModalOpen: boolean;
+
   // Undo / Redo
   history: HistorySnapshot;
 
@@ -477,6 +481,10 @@ interface EditorState {
   createNewSceneFile: (sceneName: string) => Promise<void>;
   markEnvironmentStaticBatched: () => void;
 
+  // Actions — Stage 18 Build Pipeline
+  setBuildModalOpen: (open: boolean) => void;
+  exportBuildToProject: (bundle: BuildArtifactBundle) => Promise<void>;
+
   // Actions — Undo / Redo & Console
   undo: () => void;
   redo: () => void;
@@ -594,6 +602,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   aiModalOpen: false,
   profilerModalOpen: false,
+  buildModalOpen: false,
 
   history: commandHistory.getSnapshot(),
 
@@ -601,7 +610,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     {
       id: 'boot-1',
       level: 'info',
-      message: `Lunity v0.18.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} · Profiler & Render Optimizer ready`,
+      message: `Lunity v0.19.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} · Build Pipeline ready`,
       source: 'Lunity.Core',
       timestamp: Date.now(),
       count: 1,
@@ -2111,6 +2120,22 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       sceneDirty: true,
     }));
     get().log('info', 'Marked all static environment meshes for InstanceBatcher', 'Lunity.Optimizer');
+  },
+
+  setBuildModalOpen: (open) => set({ buildModalOpen: open }),
+  exportBuildToProject: async (bundle) => {
+    const root = get().projectRootPath;
+    if (!root) return;
+    for (const file of bundle.files) {
+      await ProjectFS.writeFile(root, `${bundle.outputDir}/${file.name}`, file.content);
+    }
+    const entries = await ProjectFS.readTree(root);
+    set({ projectEntries: entries });
+    get().log(
+      'info',
+      `Exported game build to ${bundle.outputDir} (${bundle.files.length} files, ${(bundle.totalBytes / 1024).toFixed(1)} KB)`,
+      'Lunity.Build'
+    );
   },
 
   addComponentToSelected: (componentType) => {
