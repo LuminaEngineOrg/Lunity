@@ -33,6 +33,7 @@ import {
   unpackPrefabSubtree,
   type LunityPrefabFile,
 } from '../core/prefabSystem';
+import { buildVfxSceneNode, type VfxEmitterConfig } from '../core/vfxStudio';
 import {
   createDefaultAudioMixer,
   type AudioMixerState,
@@ -254,6 +255,9 @@ interface EditorState {
   audioMixer: AudioMixerState;
   audioModalOpen: boolean;
 
+  // Stage 13 — VFX & Particle System Studio
+  vfxModalOpen: boolean;
+
   // Undo / Redo
   history: HistorySnapshot;
 
@@ -435,6 +439,10 @@ interface EditorState {
   updateAudioMixer: (mixer: AudioMixerState) => void;
   saveProceduralSoundToProject: (spec: ProceduralSoundSpec) => Promise<void>;
 
+  // Actions — Stage 13 VFX Studio
+  setVfxModalOpen: (open: boolean) => void;
+  spawnVfxNode: (config: VfxEmitterConfig) => void;
+
   // Actions — Undo / Redo & Console
   undo: () => void;
   redo: () => void;
@@ -544,13 +552,15 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   audioMixer: createDefaultAudioMixer(),
   audioModalOpen: false,
 
+  vfxModalOpen: false,
+
   history: commandHistory.getSnapshot(),
 
   logs: [
     {
       id: 'boot-1',
       level: 'info',
-      message: `Lunity v0.13.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} · Audio Mixer & Synth Lab ready`,
+      message: `Lunity v0.14.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} · VFX Particle Studio ready`,
       source: 'Lunity.Core',
       timestamp: Date.now(),
       count: 1,
@@ -1951,6 +1961,31 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const entries = await ProjectFS.readTree(root);
     set({ projectEntries: entries });
     get().log('info', `Saved procedural sound preset to ${relPath}`, 'Lunity.Audio');
+  },
+
+  setVfxModalOpen: (open) => set({ vfxModalOpen: open }),
+  spawnVfxNode: (config) => {
+    const vfxNode = buildVfxSceneNode(config);
+    const prevSel = [...get().selectedNodeIds];
+    commandHistory.execute({
+      label: `Spawn VFX (${vfxNode.name})`,
+      execute: () => {
+        set((s) => ({
+          scene: { ...s.scene, nodes: [...s.scene.nodes, cloneNode(vfxNode)] },
+          selectedNodeIds: [vfxNode.id],
+          sceneDirty: true,
+        }));
+      },
+      undo: () => {
+        set((s) => ({
+          scene: { ...s.scene, nodes: s.scene.nodes.filter((n) => n.id !== vfxNode.id) },
+          selectedNodeIds: prevSel,
+          sceneDirty: true,
+        }));
+      },
+    });
+    set({ history: commandHistory.getSnapshot() });
+    get().log('info', `Spawned GPU-instanced VFX "${vfxNode.name}"`, 'Lunity.VFX');
   },
 
   addComponentToSelected: (componentType) => {

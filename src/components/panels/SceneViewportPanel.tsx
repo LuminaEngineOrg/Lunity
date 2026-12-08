@@ -351,7 +351,7 @@ function buildColliderGizmos(
         torus.position.copy(anchorPos);
         torus.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), axisDir);
         group.add(torus);
-      if (jointType === 'spring') {
+      } else if (jointType === 'spring') {
         const pts: THREE.Vector3[] = [];
         for (let i = 0; i <= 24; i++) {
           const t = i / 24;
@@ -378,6 +378,22 @@ function buildColliderGizmos(
       );
       group.add(inner);
       group.add(outer);
+      hasAny = true;
+    } else if (cmp.type === 'ParticleSystem') {
+      const shape = String(cmp.props.shape ?? 'cone');
+      const color = String(cmp.props.colorStart ?? '#f97316');
+      const vfxMat = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.85 });
+      const geo =
+        shape === 'sphere'
+          ? new THREE.SphereGeometry(0.6, 12, 8)
+          : shape === 'box'
+            ? new THREE.BoxGeometry(1.1, 0.7, 1.1)
+            : shape === 'point'
+              ? new THREE.OctahedronGeometry(0.25, 0)
+              : new THREE.ConeGeometry(0.55, 1.2, 12);
+      const wire = new THREE.LineSegments(new THREE.EdgesGeometry(geo), vfxMat);
+      if (shape === 'cone') wire.position.y = 0.6;
+      group.add(wire);
       hasAny = true;
     }
   }

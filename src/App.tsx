@@ -10,6 +10,7 @@ import { PhysicsSettingsModal } from './components/PhysicsSettingsModal';
 import { ProjectHub } from './components/ProjectHub';
 import { SettingsModal } from './components/SettingsModal';
 import { StatusBar } from './components/StatusBar';
+import { VfxEditorModal } from './components/VfxEditorModal';
 import { useEditorStore } from './store/useEditorStore';
 
 export const App: React.FC = () => {
@@ -165,6 +166,7 @@ export const App: React.FC = () => {
       <InputEditorModal />
       <AnimationModal />
       <AudioMixerModal />
+      <VfxEditorModal />
     </div>
   );
 };

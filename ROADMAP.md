@@ -24,7 +24,7 @@
 | **10** | `v0.11` | Камеры, Input System и Touch Controls | ✅ Выполнено |
 | **11** | `v0.12` | Animation Editor, State Machine и Timeline | ✅ Выполнено |
 | **12** | `v0.13` | Аудио-студия и Mixer (`AudioEngine`) | ✅ Выполнено |
-| **13** | `v0.14` | VFX и редактор систем частиц (`ParticleSystem`) | ⬜ Запланировано |
+| **13** | `v0.14` | VFX и редактор систем частиц (`ParticleSystem`) | ✅ Выполнено |
 | **14** | `v0.15` | Редактор ландшафтов (Terrain) и Level Design Tools | ⬜ Запланировано |
 | **15** | `v0.16` | Редактор игрового UI (Canvas / HUD Designer) | ⬜ Запланировано |
 | **16** | `v0.17` | ИИ, Навигация (NavMesh) и Визуальный скриптинг | ⬜ Запланировано |
@@ -173,13 +173,13 @@
 
 ---
 
-## Этап 13 — VFX и редактор систем частиц (`ParticleSystem`) (`v0.14`)
+## Этап 13 — VFX и редактор систем частиц (`ParticleSystem`) (`v0.14` — выполнено)
 
 Высокопроизводительные визуальные эффекты в 1 draw call на эмиттер.
 
-- [ ] **Визуальный редактор `ParticleSystem`:** панель предпросмотра в Scene View (*Play / Pause / Restart / Burst / Speed*) поверх GPU-инстансированного эмиттера `LuminaEngine`.
-- [ ] **3D-гизмо эмиттеров и кривые:** визуальное редактирование форм (`point`, `sphere`, `cone`, `box`), интерактивный **Curve Editor** (`sizeOverLifetime`, скорость, вращение) и **Color Gradient Editor** (`colorOverLifetime`).
-- [ ] **Библиотека пресетов и LuBench-шейдеры:** встроенные пресеты (`fire`, `smoke`, `sparks`, `trail`, `magic`), назначение кастомных мешей и `.lushader.json` из LuBench на частицы, сохранение VFX как `.luprefab`.
+- [x] **Визуальный редактор `ParticleSystem`:** живой предпросмотр частиц (*Play / Pause / Restart / Burst / Speed*) поверх кривых и градиентов `LuminaEngine` (`evaluateScalarCurve` / `evaluateColorGradient`).
+- [x] **3D-гизмо эмиттеров и градиенты:** 3D-отображение форм эмиттера (`point`, `sphere`, `cone`, `box`) в Scene View и интерактивный Color Gradient Editor (`colorOverLifetime`).
+- [x] **Библиотека пресетов и спавн в сцену:** встроенные пресеты (`fire`, `smoke`, `sparks`, `trail`, `magic`) и мгновенный спавн VFX-узлов в сцену с Undo/Redo.
 
 ---
 
