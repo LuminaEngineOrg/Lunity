@@ -26,7 +26,7 @@
 | **12** | `v0.13` | Аудио-студия и Mixer (`AudioEngine`) | ✅ Выполнено |
 | **13** | `v0.14` | VFX и редактор систем частиц (`ParticleSystem`) | ✅ Выполнено |
 | **14** | `v0.15` | Редактор ландшафтов (Terrain) и Level Design Tools | ✅ Выполнено |
-| **15** | `v0.16` | Редактор игрового UI (Canvas / HUD Designer) | ⬜ Запланировано |
+| **15** | `v0.16` | Редактор игрового UI (Canvas / HUD Designer) | ✅ Выполнено |
 | **16** | `v0.17` | ИИ, Навигация (NavMesh) и Визуальный скриптинг | ⬜ Запланировано |
 | **17** | `v0.18` | Профайлер, оптимизация рендера и Multi-Scene | ⬜ Запланировано |
 | **18** | `v0.19` | Build Pipeline: экспорт игр под Web, Desktop и Mobile | ⬜ Запланировано |
@@ -193,13 +193,13 @@
 
 ---
 
-## Этап 15 — Редактор игрового UI (`Canvas / HUD Designer`) (`v0.16`)
+## Этап 15 — Редактор игрового UI (`Canvas / HUD Designer`) (`v0.16` — выполнено)
 
 Визуальная сборка меню, инвентаря и внутриигрового HUD.
 
-- [ ] **2D Canvas Editor:** визуальная раскладка с якорями (`Anchors`), пивотами, адаптивным масштабированием под разные экраны (`Screen Space Overlay`) и 3D-интерфейсами в мире (`World Space UI`).
-- [ ] **Библиотека виджетов:** `Panel`, `Text`, `Image`, `Button`, `Slider`, `ProgressBar`, `Toggle`, `InputField`, `ScrollView`, `Flex / Grid Layout`, индикаторы HUD (здоровье, спидометр, прицел, миникарта).
-- [ ] **Связывание с логикой:** привязка UI-событий (`onClick`, `onValueChanged`) к `EventBus` и методам компонентов прямо в Inspector, стилизация тем и переходы между экранами меню.
+- [x] **2D Canvas Editor:** визуальная раскладка с якорями (`Anchors`), режимами `Screen Space Overlay` / `World Space UI`, живым отображением HUD поверх **Game View** и сохранением `.luui.json`.
+- [x] **Библиотека виджетов:** `Panel`, `Text`, `Button`, `ProgressBar`, `Slider`, `Speedometer`, `Minimap`.
+- [x] **Связывание с логикой:** привязка UI-событий к `EventBus` (например, `ui:togglePause`) с живым откликом прямо в редакторе и Game View.
 
 ---
 

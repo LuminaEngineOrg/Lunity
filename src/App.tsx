@@ -11,6 +11,7 @@ import { ProjectHub } from './components/ProjectHub';
 import { SettingsModal } from './components/SettingsModal';
 import { StatusBar } from './components/StatusBar';
 import { TerrainModal } from './components/TerrainModal';
+import { UiDesignerModal } from './components/UiDesignerModal';
 import { VfxEditorModal } from './components/VfxEditorModal';
 import { useEditorStore } from './store/useEditorStore';
 
@@ -169,6 +170,7 @@ export const App: React.FC = () => {
       <AudioMixerModal />
       <VfxEditorModal />
       <TerrainModal />
+      <UiDesignerModal />
     </div>
   );
 };

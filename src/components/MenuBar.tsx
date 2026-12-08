@@ -45,6 +45,7 @@ export const MenuBar: React.FC = () => {
   const setAudioModalOpen = useEditorStore((s) => s.setAudioModalOpen);
   const setVfxModalOpen = useEditorStore((s) => s.setVfxModalOpen);
   const setTerrainModalOpen = useEditorStore((s) => s.setTerrainModalOpen);
+  const setUiDesignerModalOpen = useEditorStore((s) => s.setUiDesignerModalOpen);
   const startPlayMode = useEditorStore((s) => s.startPlayMode);
   const stopPlayMode = useEditorStore((s) => s.stopPlayMode);
   const togglePausePlayMode = useEditorStore((s) => s.togglePausePlayMode);
@@ -319,6 +320,12 @@ export const MenuBar: React.FC = () => {
             >
               <span>Terrain Sculptor &amp; 3D Splines...</span>
             </button>
+            <button
+              className="menu-item"
+              onClick={() => runAndClose(() => setUiDesignerModalOpen(true))}
+            >
+              <span>Game UI Canvas / HUD Designer...</span>
+            </button>
           </>
         );
       case 'window':
@@ -396,7 +403,7 @@ export const MenuBar: React.FC = () => {
         >
           <Box size={14} />
           <span>Lunity</span>
-          <span className="brand-version">v0.15</span>
+          <span className="brand-version">v0.16</span>
         </button>
 
         {menuDefs.map((m) => (

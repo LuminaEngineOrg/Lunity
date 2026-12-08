@@ -33,6 +33,10 @@ import {
   unpackPrefabSubtree,
   type LunityPrefabFile,
 } from '../core/prefabSystem';
+import {
+  createDefaultGameUiCanvas,
+  type GameUiCanvasDoc,
+} from '../core/uiCanvasSystem';
 import { buildVfxSceneNode, type VfxEmitterConfig } from '../core/vfxStudio';
 import {
   createDefaultAudioMixer,
@@ -261,6 +265,10 @@ interface EditorState {
   // Stage 14 — Terrain & Level Design Tools
   terrainModalOpen: boolean;
 
+  // Stage 15 — Game UI Canvas / HUD Designer
+  gameUiCanvas: GameUiCanvasDoc;
+  uiDesignerModalOpen: boolean;
+
   // Undo / Redo
   history: HistorySnapshot;
 
@@ -450,6 +458,11 @@ interface EditorState {
   setTerrainModalOpen: (open: boolean) => void;
   appendSceneNodes: (nodes: SceneNodeData[], label?: string) => void;
 
+  // Actions — Stage 15 Game UI / HUD Designer
+  setUiDesignerModalOpen: (open: boolean) => void;
+  updateGameUiCanvas: (doc: GameUiCanvasDoc) => void;
+  saveGameUiToProject: () => Promise<void>;
+
   // Actions — Undo / Redo & Console
   undo: () => void;
   redo: () => void;
@@ -562,13 +575,16 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   vfxModalOpen: false,
   terrainModalOpen: false,
 
+  gameUiCanvas: createDefaultGameUiCanvas(),
+  uiDesignerModalOpen: false,
+
   history: commandHistory.getSnapshot(),
 
   logs: [
     {
       id: 'boot-1',
       level: 'info',
-      message: `Lunity v0.15.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} · Terrain & Spline Level Tools ready`,
+      message: `Lunity v0.16.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} · Game UI HUD Designer ready`,
       source: 'Lunity.Core',
       timestamp: Date.now(),
       count: 1,
@@ -2021,6 +2037,19 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     });
     set({ history: commandHistory.getSnapshot() });
     get().log('info', `${label} (${clones.length} object(s))`, 'Lunity.LevelDesign');
+  },
+
+  setUiDesignerModalOpen: (open) => set({ uiDesignerModalOpen: open }),
+  updateGameUiCanvas: (doc) => set({ gameUiCanvas: doc }),
+  saveGameUiToProject: async () => {
+    const root = get().projectRootPath;
+    if (!root) return;
+    const doc = get().gameUiCanvas;
+    const relPath = `Assets/${doc.name.replace(/\s+/g, '_')}.luui.json`;
+    await ProjectFS.writeFile(root, relPath, JSON.stringify(doc, null, 2));
+    const entries = await ProjectFS.readTree(root);
+    set({ projectEntries: entries });
+    get().log('info', `Saved Game UI Canvas to ${relPath}`, 'Lunity.UI');
   },
 
   addComponentToSelected: (componentType) => {

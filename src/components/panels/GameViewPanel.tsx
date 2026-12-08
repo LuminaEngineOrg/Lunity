@@ -15,6 +15,7 @@ import {
   type GameStatsSnapshot,
   type MountedRuntimeSession,
 } from '../../core/playModeRuntime';
+import { computeWidgetAnchorStyle } from '../../core/uiCanvasSystem';
 import { useEditorStore } from '../../store/useEditorStore';
 
 const ASPECT_PRESETS: Array<{ id: AspectPresetId; label: string; ratio: number | null }> = [
@@ -40,6 +41,8 @@ export const GameViewPanel: React.FC = () => {
   const activeProject = useEditorStore((s) => s.activeProject);
   const compiledScripts = useEditorStore((s) => s.compiledScripts);
   const physicsSettings = useEditorStore((s) => s.physicsSettings);
+  const gameUiCanvas = useEditorStore((s) => s.gameUiCanvas);
+  const log = useEditorStore((s) => s.log);
 
   const setGameViewPatch = useEditorStore((s) => s.setGameViewPatch);
   const startPlayMode = useEditorStore((s) => s.startPlayMode);
@@ -259,6 +262,63 @@ export const GameViewPanel: React.FC = () => {
           }
         >
           <canvas ref={canvasRef} className="scene-canvas" />
+
+          {/* Live Stage 15 Game UI / HUD Overlay */}
+          {gameUiCanvas.showInGameView &&
+            gameUiCanvas.widgets
+              .filter((w) => w.visible)
+              .map((w) => {
+                const style = computeWidgetAnchorStyle(w) as React.CSSProperties;
+                return (
+                  <div
+                    key={w.id}
+                    style={{
+                      ...style,
+                      zIndex: 10,
+                      borderRadius: 5,
+                      border: '1px solid rgba(255,255,255,0.2)',
+                      background: w.kind === 'progressbar' ? 'rgba(15,23,42,0.82)' : w.bgColor,
+                      color: w.textColor,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: 11,
+                      fontWeight: 700,
+                      cursor: w.kind === 'button' ? 'pointer' : 'default',
+                      overflow: 'hidden',
+                    }}
+                    onClick={() => {
+                      if (w.kind === 'button') {
+                        log('info', `[Game HUD] Emitted EventBus "${w.eventBinding}"`, 'Lunity.UI');
+                        if (w.eventBinding === 'ui:togglePause') togglePausePlayMode();
+                      }
+                    }}
+                  >
+                    {w.kind === 'progressbar' ? (
+                      <>
+                        <div
+                          style={{
+                            position: 'absolute',
+                            left: 0,
+                            top: 0,
+                            bottom: 0,
+                            width: `${Math.max(0, Math.min(100, w.value))}%`,
+                            background: w.bgColor,
+                          }}
+                        />
+                        <span style={{ position: 'relative', zIndex: 2 }}>{w.text}</span>
+                      </>
+                    ) : w.kind === 'speedometer' ? (
+                      <div style={{ textAlign: 'center', fontFamily: 'var(--font-mono)' }}>
+                        <div style={{ fontSize: 15, lineHeight: 1.1 }}>{w.value}</div>
+                        <div style={{ fontSize: 9, opacity: 0.7 }}>{w.text}</div>
+                      </div>
+                    ) : (
+                      <span>{w.text || w.name}</span>
+                    )}
+                  </div>
+                );
+              })}
 
           {playState !== 'edit' && (
             <div className="game-play-badge">
