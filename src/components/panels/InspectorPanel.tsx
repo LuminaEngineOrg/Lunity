@@ -312,6 +312,35 @@ export const InspectorPanel: React.FC = () => {
         ))}
       </div>
 
+      {/* LuBench Asset / Shader Info */}
+      {(primary.luAsset || primary.shader) && (
+        <div className="inspector-section">
+          <div className="inspector-section-title">
+            <span>LuBench Integration</span>
+            <span className="asset-badge-lu">Native</span>
+          </div>
+          {primary.luAsset && (
+            <div className="prop-row">
+              <span>Source Asset</span>
+              <span className="tree-tag" title={primary.luAsset.sourcePath}>
+                {primary.luAsset.sourcePath}
+              </span>
+            </div>
+          )}
+          {primary.shader && (
+            <div className="prop-row">
+              <span>GLSL Shader: <strong>{primary.shader.name}</strong></span>
+              <button
+                className="icon-btn"
+                onClick={() => updateNodePatch(primary.id, { shader: undefined }, 'Remove Shader')}
+              >
+                Reset
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Mesh PBR Material Inspector */}
       {primary.material && (
         <div className="inspector-section">

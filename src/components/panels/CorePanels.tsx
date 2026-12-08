@@ -1,17 +1,11 @@
 import React from 'react';
-import {
-  FileCode2,
-  FileJson,
-  FileText,
-  Folder,
-  Gamepad2,
-  RefreshCw,
-} from 'lucide-react';
+import { Gamepad2 } from 'lucide-react';
 import type { DockPanelId } from '../../core/types';
 import { useEditorStore } from '../../store/useEditorStore';
 import { getTranslations } from '../../utils/i18n';
 import { HierarchyPanel } from './HierarchyPanel';
 import { InspectorPanel } from './InspectorPanel';
+import { ProjectBrowserPanel } from './ProjectBrowserPanel';
 import { SceneViewportPanel } from './SceneViewportPanel';
 
 const GamePreviewPanel: React.FC = () => {
@@ -33,58 +27,6 @@ const GamePreviewPanel: React.FC = () => {
         </div>
       </div>
     </div>
-  );
-};
-
-const ProjectBrowserPanel: React.FC = () => {
-  const entries = useEditorStore((s) => s.projectEntries);
-  const activeProject = useEditorStore((s) => s.activeProject);
-  const refreshProjectTree = useEditorStore((s) => s.refreshProjectTree);
-  const loadSceneFile = useEditorStore((s) => s.loadSceneFile);
-
-  const iconForEntry = (isDir: boolean, ext: string) => {
-    if (isDir) return <Folder size={22} style={{ color: 'var(--accent-warn)' }} />;
-    if (ext === 'ts' || ext === 'js')
-      return <FileCode2 size={22} style={{ color: 'var(--accent)' }} />;
-    if (ext === 'json' || ext === 'luscene')
-      return <FileJson size={22} style={{ color: 'var(--accent-green)' }} />;
-    return <FileText size={22} style={{ color: 'var(--text-muted)' }} />;
-  };
-
-  return (
-    <>
-      <div className="panel-toolbar">
-        <span>
-          {activeProject ? `${activeProject.name} (${entries.length} entries)` : 'No project open'}
-        </span>
-        <button
-          className="icon-btn"
-          disabled={!activeProject}
-          onClick={() => void refreshProjectTree()}
-        >
-          <RefreshCw size={12} />
-        </button>
-      </div>
-      <div className="panel-content">
-        <div className="asset-grid">
-          {entries.map((entry) => (
-            <div
-              className="asset-card"
-              key={entry.relPath}
-              title={entry.relPath}
-              onDoubleClick={() => {
-                if (!entry.isDir && entry.extension === 'luscene') {
-                  void loadSceneFile(entry.relPath);
-                }
-              }}
-            >
-              {iconForEntry(entry.isDir, entry.extension)}
-              <div className="asset-card-name">{entry.relPath}</div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </>
   );
 };
 

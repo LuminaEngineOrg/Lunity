@@ -1074,3 +1074,86 @@ body,
 .prop-row:last-child {
   margin-bottom: 0;
 }
+
+/* Stage 3 — Project Browser & LuBench Asset Drop */
+.project-split {
+  display: grid;
+  grid-template-columns: 195px 1fr;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.project-tree-pane {
+  border-right: 1px solid var(--border);
+  background: var(--bg-root);
+  overflow: auto;
+  padding: 5px;
+}
+
+.project-grid-pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  position: relative;
+}
+
+.project-grid-pane.drop-target,
+.scene-canvas-host.asset-drop-active {
+  outline: 2px dashed var(--accent);
+  outline-offset: -3px;
+}
+
+.project-breadcrumbs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border);
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.breadcrumb-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 2px 5px;
+  border-radius: 4px;
+  font-size: 11px;
+}
+
+.breadcrumb-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-main);
+}
+
+.asset-card.selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.asset-badge-lu {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+}
+
+.asset-footer-bar {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--bg-elevated);
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+}

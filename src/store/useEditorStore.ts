@@ -10,6 +10,12 @@ import {
 } from '../core/dockLayout';
 import { CommandHistory, type HistorySnapshot } from '../core/history';
 import { createDefaultComponentProps, DEFAULT_TAGS } from '../core/componentRegistry';
+import {
+  classifyAssetKind,
+  createAssetMeta,
+  parseLuBenchAssetToNodes,
+  parseLuShaderJson,
+} from '../core/luBenchBridge';
 import { buildTemplateScene, ProjectFS } from '../core/projectFs';
 import {
   collectSubtreeIds,
@@ -155,6 +161,16 @@ interface EditorState {
   refreshProjectTree: () => Promise<void>;
   saveActiveScene: () => Promise<void>;
   loadSceneFile: (relPath: string) => Promise<void>;
+  importAssetsToProject: (
+    files: Array<{ name: string; content: string }>,
+    targetFolder: string
+  ) => Promise<void>;
+  instantiateAssetInScene: (
+    relPath: string,
+    spawnPosition?: [number, number, number]
+  ) => Promise<void>;
+  applyShaderAssetToNode: (relPath: string, nodeId: string) => Promise<void>;
+  deleteProjectAsset: (relPath: string) => Promise<void>;
 
   // Actions — Scene Editing with Undo/Redo
   selectNode: (nodeId: string | null, additive?: boolean) => void;
@@ -302,7 +318,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     {
       id: 'boot-1',
       level: 'info',
-      message: `Lunity v0.3.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} core attached`,
+      message: `Lunity v0.4.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} core attached · LuBench Asset Bridge ready`,
       source: 'Lunity.Core',
       timestamp: Date.now(),
       count: 1,
@@ -517,6 +533,115 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     } catch (err) {
       get().log('error', `Failed to load scene ${relPath}: ${String(err)}`, 'Lunity.Scene');
     }
+  },
+
+  importAssetsToProject: async (files, targetFolder) => {
+    const root = get().projectRootPath;
+    if (!root || files.length === 0) return;
+    const cleanDir = targetFolder.replace(/^\/+|\/+$/g, '') || 'Assets';
+    for (const file of files) {
+      const relPath = `${cleanDir}/${file.name}`;
+      await ProjectFS.writeFile(root, relPath, file.content);
+      if (!file.name.endsWith('.meta')) {
+        const meta = createAssetMeta(relPath);
+        await ProjectFS.writeFile(root, `${relPath}.meta`, JSON.stringify(meta, null, 2));
+      }
+    }
+    const entries = await ProjectFS.readTree(root);
+    set({ projectEntries: entries });
+    get().log(
+      'info',
+      `Imported ${files.length} asset(s) into ${cleanDir} with .meta GUIDs`,
+      'Lunity.Assets'
+    );
+  },
+
+  instantiateAssetInScene: async (relPath, spawnPosition = [0, 0.75, 0]) => {
+    const root = get().projectRootPath;
+    if (!root) return;
+    const kind = classifyAssetKind(relPath, false);
+    if (kind === 'scene') {
+      await get().loadSceneFile(relPath);
+      return;
+    }
+    try {
+      const raw = await ProjectFS.readFile(root, relPath);
+      let assetGuid: string | undefined;
+      try {
+        const metaRaw = await ProjectFS.readFile(root, `${relPath}.meta`);
+        const meta = JSON.parse(metaRaw) as { guid?: string };
+        assetGuid = meta.guid;
+      } catch {
+        // Optional meta
+      }
+
+      const spawnedNodes = parseLuBenchAssetToNodes(raw, relPath, spawnPosition, assetGuid);
+      if (spawnedNodes.length === 0) return;
+
+      const prevSelection = [...get().selectedNodeIds];
+      const spawnedClones = spawnedNodes.map(cloneNode);
+      const spawnedIds = new Set(spawnedClones.map((n) => n.id));
+      const rootSpawnId = spawnedClones[0].id;
+
+      commandHistory.execute({
+        label: `Spawn ${spawnedClones[0].name}`,
+        execute: () => {
+          set((s) => ({
+            scene: {
+              ...s.scene,
+              nodes: [...s.scene.nodes, ...spawnedClones.map(cloneNode)],
+            },
+            selectedNodeIds: [rootSpawnId],
+            sceneDirty: true,
+          }));
+        },
+        undo: () => {
+          set((s) => ({
+            scene: {
+              ...s.scene,
+              nodes: s.scene.nodes.filter((n) => !spawnedIds.has(n.id)),
+            },
+            selectedNodeIds: prevSelection,
+            sceneDirty: true,
+          }));
+        },
+      });
+      set({ history: commandHistory.getSnapshot() });
+      get().log(
+        'info',
+        `Instantiated LuBench asset "${relPath}" (${spawnedNodes.length} node(s))`,
+        'Lunity.LuBench'
+      );
+    } catch (err) {
+      get().log('error', `Failed to instantiate ${relPath}: ${String(err)}`, 'Lunity.LuBench');
+    }
+  },
+
+  applyShaderAssetToNode: async (relPath, nodeId) => {
+    const root = get().projectRootPath;
+    if (!root) return;
+    const target = get().scene.nodes.find((n) => n.id === nodeId);
+    if (!target) return;
+    try {
+      const raw = await ProjectFS.readFile(root, relPath);
+      const shader = parseLuShaderJson(raw, relPath);
+      get().updateNodePatch(nodeId, { shader }, `Apply Shader ${shader.name}`);
+      get().log('info', `Applied shader "${shader.name}" to "${target.name}"`, 'Lunity.Shader');
+    } catch (err) {
+      get().log('error', `Failed to apply shader ${relPath}: ${String(err)}`, 'Lunity.Shader');
+    }
+  },
+
+  deleteProjectAsset: async (relPath) => {
+    const root = get().projectRootPath;
+    if (!root) return;
+    await ProjectFS.deleteEntry(root, relPath);
+    if (!relPath.endsWith('.meta')) {
+      await ProjectFS.deleteEntry(root, `${relPath}.meta`).catch(() => {});
+    }
+    const entries = await ProjectFS.readTree(root);
+    set({ projectEntries: entries });
+    get().log('info', `Deleted asset ${relPath}`, 'Lunity.Assets');
   },
 
   selectNode: (nodeId, additive = false) => {

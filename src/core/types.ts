@@ -98,6 +98,46 @@ export interface Vec3Tuple {
   z: number;
 }
 
+export type AssetKind =
+  | 'folder'
+  | 'scene'
+  | 'prefab'
+  | 'luasset'
+  | 'lushader'
+  | 'lubench'
+  | 'model'
+  | 'texture'
+  | 'script'
+  | 'audio'
+  | 'material'
+  | 'other';
+
+export interface AssetMetaFile {
+  format: 'lunity-meta';
+  version: number;
+  guid: string;
+  assetKind: AssetKind;
+  sourcePath: string;
+  importedAt: string;
+  tags: string[];
+  lubenchRoundTrip: boolean;
+}
+
+export interface LuAssetMeshData {
+  positions: number[];
+  normals?: number[];
+  uvs?: number[];
+  indices?: number[];
+}
+
+export interface LuShaderData {
+  name: string;
+  sourcePath?: string;
+  vertexShader: string;
+  fragmentShader: string;
+  uniforms: Record<string, unknown>;
+}
+
 export interface SceneComponentData {
   id: string;
   type: string;
@@ -126,6 +166,13 @@ export interface SceneNodeData {
     scale: [number, number, number];
   };
   primitive?: 'box' | 'sphere' | 'capsule' | 'cylinder' | 'cone' | 'plane' | 'torus' | null;
+  luAsset?: {
+    sourcePath: string;
+    assetGuid?: string;
+    assetId?: string;
+    meshData?: LuAssetMeshData;
+  };
+  shader?: LuShaderData;
   material?: {
     color: string;
     roughness: number;

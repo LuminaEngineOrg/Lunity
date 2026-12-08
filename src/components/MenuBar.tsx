@@ -326,7 +326,7 @@ export const MenuBar: React.FC = () => {
         >
           <Box size={14} />
           <span>Lunity</span>
-          <span className="brand-version">v0.3</span>
+          <span className="brand-version">v0.4</span>
         </button>
 
         {menuDefs.map((m) => (

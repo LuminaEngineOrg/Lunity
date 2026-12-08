@@ -1,7 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
-import { Renderer as LuminaRenderer, Scene as LuminaScene } from '@lumina-engine/core';
+import {
+  buildGeometryFromMeshData,
+  Renderer as LuminaRenderer,
+  Scene as LuminaScene,
+} from '@lumina-engine/core';
 import {
   Compass,
   Crosshair,
@@ -130,7 +134,8 @@ function createGeometryForPrimitive(primitive: SceneNodeData['primitive']): THRE
 
 function createMaterialForShading(
   node: SceneNodeData,
-  shadingMode: ShadingMode
+  shadingMode: ShadingMode,
+  animatedShaders: THREE.ShaderMaterial[]
 ): THREE.Material {
   const mat = node.material ?? {
     color: '#cbd5e1',
@@ -150,6 +155,30 @@ function createMaterialForShading(
   if (shadingMode === 'wireframe') {
     return new THREE.MeshBasicMaterial({ color: mat.color, wireframe: true });
   }
+
+  if (node.shader) {
+    const uniforms: Record<string, THREE.IUniform> = {
+      uTime: { value: 0 },
+    };
+    for (const [k, raw] of Object.entries(node.shader.uniforms ?? {})) {
+      if (typeof raw === 'string' && /^#[0-9a-f]{3,6}$/i.test(raw)) {
+        uniforms[k] = { value: new THREE.Color(raw) };
+      } else if (Array.isArray(raw) && raw.length === 3) {
+        uniforms[k] = { value: new THREE.Vector3(raw[0], raw[1], raw[2]) };
+      } else {
+        uniforms[k] = { value: raw };
+      }
+    }
+    const shaderMat = new THREE.ShaderMaterial({
+      vertexShader: node.shader.vertexShader,
+      fragmentShader: node.shader.fragmentShader,
+      uniforms,
+      wireframe: mat.wireframe,
+    });
+    animatedShaders.push(shaderMat);
+    return shaderMat;
+  }
+
   return new THREE.MeshStandardMaterial({
     color: mat.color,
     roughness: mat.roughness,
@@ -251,6 +280,10 @@ export const SceneViewportPanel: React.FC = () => {
   const commitNodeTransform = useEditorStore((s) => s.commitNodeTransform);
   const requestFocusSelected = useEditorStore((s) => s.requestFocusSelected);
   const requestOrientationPreset = useEditorStore((s) => s.requestOrientationPreset);
+  const instantiateAssetInScene = useEditorStore((s) => s.instantiateAssetInScene);
+  const applyShaderAssetToNode = useEditorStore((s) => s.applyShaderAssetToNode);
+
+  const [assetDragOver, setAssetDragOver] = useState(false);
 
   const [hudAxes, setHudAxes] = useState<OrientationHudAxes>({
     x: [1, 0, 0],
@@ -272,6 +305,7 @@ export const SceneViewportPanel: React.FC = () => {
     gizmoGroup: THREE.Group;
     selectionHelper: THREE.BoxHelper | null;
     nodeObjectMap: Map<string, THREE.Object3D>;
+    animatedShaders: THREE.ShaderMaterial[];
     pivot: THREE.Vector3;
     yaw: number;
     pitch: number;
@@ -398,6 +432,7 @@ export const SceneViewportPanel: React.FC = () => {
       gizmoGroup,
       selectionHelper: null as THREE.BoxHelper | null,
       nodeObjectMap: new Map<string, THREE.Object3D>(),
+      animatedShaders: [] as THREE.ShaderMaterial[],
       pivot,
       yaw,
       pitch,
@@ -745,6 +780,12 @@ export const SceneViewportPanel: React.FC = () => {
         }
       }
 
+      for (const sm of state.animatedShaders) {
+        if (sm.uniforms.uTime) {
+          sm.uniforms.uTime.value = now * 0.001;
+        }
+      }
+
       luminaRenderer.render(luminaScene.threeScene, state.activeCam);
 
       // Update Orientation Gizmo HUD at ~20Hz to avoid excessive React re-renders
@@ -802,6 +843,7 @@ export const SceneViewportPanel: React.FC = () => {
       st.selectionHelper = null;
     }
     st.nodeObjectMap.clear();
+    st.animatedShaders = [];
 
     // Build Three.js scene objects for every SceneNodeData
     for (const node of sceneDoc.nodes) {
@@ -818,9 +860,12 @@ export const SceneViewportPanel: React.FC = () => {
       );
       rootObj.scale.set(...node.transform.scale);
 
-      if (node.primitive) {
-        const geo = createGeometryForPrimitive(node.primitive);
-        const mat = createMaterialForShading(node, viewport.shadingMode);
+      const hasCustomMesh = Boolean(node.luAsset?.meshData?.positions?.length);
+      if (node.primitive || hasCustomMesh) {
+        const geo = hasCustomMesh
+          ? buildGeometryFromMeshData(node.luAsset!.meshData!)
+          : createGeometryForPrimitive(node.primitive);
+        const mat = createMaterialForShading(node, viewport.shadingMode, st.animatedShaders);
         const mesh = new THREE.Mesh(geo, mat);
         mesh.castShadow = true;
         mesh.receiveShadow = true;
@@ -1171,7 +1216,64 @@ export const SceneViewportPanel: React.FC = () => {
       </div>
 
       {/* 3D Canvas Container */}
-      <div className="scene-canvas-host" ref={containerRef}>
+      <div
+        className={`scene-canvas-host ${assetDragOver ? 'asset-drop-active' : ''}`}
+        ref={containerRef}
+        onDragOver={(e) => {
+          if (e.dataTransfer.types.includes('text/lunity-asset')) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'copy';
+            setAssetDragOver(true);
+          }
+        }}
+        onDragLeave={() => setAssetDragOver(false)}
+        onDrop={(e) => {
+          setAssetDragOver(false);
+          const raw = e.dataTransfer.getData('text/lunity-asset');
+          if (!raw) return;
+          e.preventDefault();
+          const st = engineRef.current;
+          const canvas = canvasRef.current;
+          if (!st || !canvas) return;
+          const payload = JSON.parse(raw) as { relPath: string; kind: string };
+
+          const rect = canvas.getBoundingClientRect();
+          const ndc = new THREE.Vector2(
+            ((e.clientX - rect.left) / rect.width) * 2 - 1,
+            -((e.clientY - rect.top) / rect.height) * 2 + 1
+          );
+          const ray = new THREE.Raycaster();
+          ray.setFromCamera(ndc, st.activeCam);
+          const hits = ray.intersectObjects(st.contentGroup.children, true);
+
+          if (payload.kind === 'lushader') {
+            for (const h of hits) {
+              let cur: THREE.Object3D | null = h.object;
+              while (cur) {
+                if (typeof cur.userData.lunityNodeId === 'string') {
+                  void applyShaderAssetToNode(payload.relPath, cur.userData.lunityNodeId);
+                  return;
+                }
+                cur = cur.parent;
+              }
+            }
+            return;
+          }
+
+          let spawnPos: [number, number, number] = [0, 0.75, 0];
+          if (hits.length > 0) {
+            const pt = hits[0].point;
+            spawnPos = roundVec3([pt.x, pt.y + 0.5, pt.z]);
+          } else {
+            const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+            const pt = new THREE.Vector3();
+            if (ray.ray.intersectPlane(groundPlane, pt)) {
+              spawnPos = roundVec3([pt.x, 0.75, pt.z]);
+            }
+          }
+          void instantiateAssetInScene(payload.relPath, spawnPos);
+        }}
+      >
         <canvas ref={canvasRef} className="scene-canvas" />
 
         {/* Interactive Orientation Gizmo HUD */}

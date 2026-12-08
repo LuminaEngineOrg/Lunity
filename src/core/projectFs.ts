@@ -1,3 +1,8 @@
+import {
+  createAssetMeta,
+  SAMPLE_LUBENCH_CRATE_ASSET,
+  SAMPLE_LUBENCH_HOLO_SHADER,
+} from './luBenchBridge';
 import type {
   FsEntry,
   LunityProjectManifest,
@@ -5,7 +10,7 @@ import type {
   ProjectTemplateId,
 } from './types';
 
-export const LUNITY_VERSION = '0.3.0';
+export const LUNITY_VERSION = '0.4.0';
 const VIRTUAL_STORAGE_PREFIX = 'lunity.vfs.v1.';
 
 export function isTauriRuntime(): boolean {
@@ -335,6 +340,22 @@ export class SpinBehavior extends Component {
     [
       'Assets/README.txt',
       'Drop .luasset.json, .luprefab.json, .lushader.json, .glb, .obj or PBR textures from LuBench here.\n',
+    ],
+    [
+      'Assets/Models/LuminaCrate.luasset.json',
+      JSON.stringify(SAMPLE_LUBENCH_CRATE_ASSET, null, 2),
+    ],
+    [
+      'Assets/Models/LuminaCrate.luasset.json.meta',
+      JSON.stringify(createAssetMeta('Assets/Models/LuminaCrate.luasset.json'), null, 2),
+    ],
+    [
+      'Assets/Shaders/HoloPulse.lushader.json',
+      JSON.stringify(SAMPLE_LUBENCH_HOLO_SHADER, null, 2),
+    ],
+    [
+      'Assets/Shaders/HoloPulse.lushader.json.meta',
+      JSON.stringify(createAssetMeta('Assets/Shaders/HoloPulse.lushader.json'), null, 2),
     ],
   ];
 }

@@ -14,7 +14,7 @@
 | **0** | `v0.1` | Каркас IDE, Project Hub и модульный Dock-интерфейс | ✅ Выполнено |
 | **1** | `v0.2` | Scene Viewport, 3D-навигация и Gizmos | ✅ Выполнено |
 | **2** | `v0.3` | Hierarchy, Inspector и Component System | ✅ Выполнено |
-| **3** | `v0.4` | Project Browser, Asset Pipeline и прямая интеграция с LuBench | ⬜ Запланировано |
+| **3** | `v0.4` | Project Browser, Asset Pipeline и прямая интеграция с LuBench | ✅ Выполнено |
 | **4** | `v0.5` | LuBench Live Link и горячая синхронизация ассетов | ⬜ Запланировано |
 | **5** | `v0.6` | Play Mode, Game View и Console | ⬜ Запланировано |
 | **6** | `v0.7` | Система префабов (Prefabs, Variants & Overrides) | ⬜ Запланировано |
@@ -68,14 +68,14 @@
 
 ---
 
-## Этап 3 — Project Browser, Asset Pipeline и прямая интеграция с LuBench (`v0.4`)
+## Этап 3 — Project Browser, Asset Pipeline и прямая интеграция с LuBench (`v0.4` — выполнено)
 
 Главное преимущество Lunity — работа с ассетами **LuBench** напрямую, без ручного экспорта и конвертаций.
 
-- [ ] **Окно Project / Asset Browser:** двухпанельное дерево каталогов + сетка карточек с автогенерацией 3D-миниатюр, тегами, фильтрами (`t:Prefab`, `t:Material`, `t:Shader`, `t:Script`, `t:Scene`) и нативным файловым вотчером в Rust-бэкенде.
-- [ ] **Нативный импорт ассетов LuBench:** прямое чтение и кэширование `.luasset.json`, `.luprefab.json`, `.lushader.json`, `.lubench` Workspace, `.glb/.gltf` (включая скелеты и Animation Clips), `.obj` и PBR-карт (`Albedo / Normal / Roughness / Metalness / AO / Height / Emissive`) через `LuAssetLoader` и `AssetManager`.
-- [ ] **Drag & Drop в сцену и Inspector:** перетаскивание ассетов из Project Browser прямо на поверхность в Scene View (с автовыравниванием по нормали) или в слоты компонентов Inspector.
-- [ ] **Метафайлы (`.meta`) и Round-trip с LuBench:** устойчивые GUID-ссылки при переименовании/перемещении файлов + контекстное действие **«Open in LuBench»** для мгновенной доработки модели, текстуры или шейдера.
+- [x] **Окно Project / Asset Browser:** двухпанельное дерево каталогов + сетка карточек с автогенерацией 3D-миниатюр, тегами, фильтрами (`t:Prefab`, `t:Material`, `t:Shader`, `t:Script`, `t:Scene`) и нативным файловым вотчером в Rust-бэкенде.
+- [x] **Нативный импорт ассетов LuBench:** прямое чтение и кэширование `.luasset.json`, `.luprefab.json`, `.lushader.json`, `.lubench` Workspace, `.glb/.gltf` (включая скелеты и Animation Clips), `.obj` и PBR-карт (`Albedo / Normal / Roughness / Metalness / AO / Height / Emissive`) через `LuAssetLoader` и `AssetManager`.
+- [x] **Drag & Drop в сцену и Inspector:** перетаскивание ассетов из Project Browser прямо на поверхность в Scene View (с автовыравниванием по нормали) или в слоты компонентов Inspector.
+- [x] **Метафайлы (`.meta`) и Round-trip с LuBench:** устойчивые GUID-ссылки при переименовании/перемещении файлов + контекстное действие **«Open in LuBench»** для мгновенной доработки модели, текстуры или шейдера.
 
 ---
 
