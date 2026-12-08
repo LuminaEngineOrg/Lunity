@@ -1,0 +1,111 @@
+import React, { useEffect } from 'react';
+import { DockWorkspace } from './components/DockWorkspace';
+import { MenuBar } from './components/MenuBar';
+import { ProjectHub } from './components/ProjectHub';
+import { SettingsModal } from './components/SettingsModal';
+import { StatusBar } from './components/StatusBar';
+import { useEditorStore } from './store/useEditorStore';
+
+export const App: React.FC = () => {
+  const theme = useEditorStore((s) => s.settings.theme);
+  const undo = useEditorStore((s) => s.undo);
+  const redo = useEditorStore((s) => s.redo);
+  const saveActiveScene = useEditorStore((s) => s.saveActiveScene);
+  const toggleMaximizePanel = useEditorStore((s) => s.toggleMaximizePanel);
+  const setHubOpen = useEditorStore((s) => s.setHubOpen);
+  const setSettingsOpen = useEditorStore((s) => s.setSettingsOpen);
+  const createSceneNode = useEditorStore((s) => s.createSceneNode);
+  const deleteSelectedNodes = useEditorStore((s) => s.deleteSelectedNodes);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+  }, [theme]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const inInput =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+
+      const ctrl = e.ctrlKey || e.metaKey;
+
+      if (ctrl && e.key.toLowerCase() === 'z') {
+        if (inInput) return;
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+        return;
+      }
+
+      if (ctrl && e.key.toLowerCase() === 'y') {
+        if (inInput) return;
+        e.preventDefault();
+        redo();
+        return;
+      }
+
+      if (ctrl && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        void saveActiveScene();
+        return;
+      }
+
+      if (ctrl && e.shiftKey && e.key.toLowerCase() === 'h') {
+        e.preventDefault();
+        setHubOpen(true);
+        return;
+      }
+
+      if (ctrl && e.shiftKey && e.key.toLowerCase() === 'n') {
+        e.preventDefault();
+        createSceneNode('empty');
+        return;
+      }
+
+      if (ctrl && e.key === ',') {
+        e.preventDefault();
+        setSettingsOpen(true);
+        return;
+      }
+
+      if (e.shiftKey && e.code === 'Space' && !inInput) {
+        e.preventDefault();
+        toggleMaximizePanel();
+        return;
+      }
+
+      if (e.key === 'Delete' && !inInput) {
+        e.preventDefault();
+        deleteSelectedNodes();
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    undo,
+    redo,
+    saveActiveScene,
+    toggleMaximizePanel,
+    setHubOpen,
+    setSettingsOpen,
+    createSceneNode,
+    deleteSelectedNodes,
+  ]);
+
+  return (
+    <div className="lunity-shell">
+      <MenuBar />
+      <DockWorkspace />
+      <StatusBar />
+      <ProjectHub />
+      <SettingsModal />
+    </div>
+  );
+};
+
+export default App;

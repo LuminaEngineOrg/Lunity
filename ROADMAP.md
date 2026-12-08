@@ -11,7 +11,7 @@
 
 | Этап | Версия | Фокус релиза | Статус |
 | :---: | :---: | :--- | :---: |
-| **0** | `v0.1` | Каркас IDE, Project Hub и модульный Dock-интерфейс | ⬜ Запланировано |
+| **0** | `v0.1` | Каркас IDE, Project Hub и модульный Dock-интерфейс | ✅ Выполнено |
 | **1** | `v0.2` | Scene Viewport, 3D-навигация и Gizmos | ⬜ Запланировано |
 | **2** | `v0.3` | Hierarchy, Inspector и Component System | ⬜ Запланировано |
 | **3** | `v0.4` | Project Browser, Asset Pipeline и прямая интеграция с LuBench | ⬜ Запланировано |
@@ -35,14 +35,14 @@
 
 ---
 
-## Этап 0 — Каркас IDE, Project Hub и модульный Dock-интерфейс (`v0.1`)
+## Этап 0 — Каркас IDE, Project Hub и модульный Dock-интерфейс (`v0.1` — выполнено)
 
 Фундамент настольной среды разработки в едином визуальном и архитектурном стиле с **LuBench**.
 
-- [ ] **Каркас приложения** на `Tauri v2 + Rust + React + TypeScript + Vite + Zustand + Three.js` с подключением ядра `@lumina-engine/core` (v2.0+).
-- [ ] **Project Hub (Launcher):** создание, открытие и список недавних проектов (`project.lunity.json`), стартовые шаблоны (*Empty 3D*, *First-Person*, *Physics / Vehicle Sandbox*), привязка пути к `LuminaHub` и `LuBench`.
-- [ ] **Unity-style Dockable Layout:** перетаскиваемые вкладки и сплит-панели (`Scene`, `Game`, `Hierarchy`, `Inspector`, `Project`, `Console`), пресеты раскладки (*Default*, *2 by 3*, *Wide*, *Tall*), сохранение состояния окон.
-- [ ] **Ядро команд и UX:** глобальный стек **Undo / Redo** (`Ctrl+Z` / `Ctrl+Shift+Z`), главное меню (`File / Edit / Assets / GameObject / Component / Window / Build`), тёмная и светлая темы, мультиязычность (`EN` / `RU` / `DE`).
+- [x] **Каркас приложения** на `Tauri v2 + Rust + React + TypeScript + Vite + Zustand + Three.js` с подключением ядра `@lumina-engine/core` (v2.0+).
+- [x] **Project Hub (Launcher):** создание, открытие и список недавних проектов (`project.lunity.json`), стартовые шаблоны (*Empty 3D*, *First-Person*, *Physics / Vehicle Sandbox*), привязка пути к `LuminaHub` и `LuBench`.
+- [x] **Unity-style Dockable Layout:** перетаскиваемые вкладки и сплит-панели (`Scene`, `Game`, `Hierarchy`, `Inspector`, `Project`, `Console`), пресеты раскладки (*Default*, *2 by 3*, *Wide*, *Tall*), сохранение состояния окон.
+- [x] **Ядро команд и UX:** глобальный стек **Undo / Redo** (`Ctrl+Z` / `Ctrl+Shift+Z`), главное меню (`File / Edit / Assets / GameObject / Component / Window / Build`), тёмная и светлая темы, мультиязычность (`EN` / `RU` / `DE`).
 
 ---
 
@@ -250,3 +250,4 @@
 - [ ] **Тестирование и устойчивость:** автоматические тесты сериализации сцен/префабов, сквозные интеграционные тесты пайплайна `LuBench → Lunity → LuminaEngine`, стресс-тесты сцен на 1000+ объектов и аудит утечек WebGL/GPU памяти при многократных циклах Play/Stop.
 - [ ] **Эталонные демо-проекты и Onboarding:** встроенные учебные проекты (3D-гонка на `Joint` + ассеты LuBench, FPS-арена, Third-Person платформер) и интерактивное руководство первого запуска.
 - [ ] **Документация, CI/CD и интеграция с LuminaHub:** полная справка по IDE и горячим клавишам, GitHub Actions сборка инсталляторов для **Windows (`.msi` / `.exe`)**, **Linux (`.AppImage` / `.deb`)** и **macOS (`.dmg`)**, автообновление Tauri и управление версиями Lunity через **LuminaHub**.
+

@@ -76,3 +76,4 @@ flowchart LR
 ## Лицензия
 
 Проект распространяется под лицензией **GNU General Public License v3.0** — подробности в [LICENSE](LICENSE).
+
