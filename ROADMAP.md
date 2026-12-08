@@ -13,7 +13,7 @@
 | :---: | :---: | :--- | :---: |
 | **0** | `v0.1` | Каркас IDE, Project Hub и модульный Dock-интерфейс | ✅ Выполнено |
 | **1** | `v0.2` | Scene Viewport, 3D-навигация и Gizmos | ✅ Выполнено |
-| **2** | `v0.3` | Hierarchy, Inspector и Component System | ⬜ Запланировано |
+| **2** | `v0.3` | Hierarchy, Inspector и Component System | ✅ Выполнено |
 | **3** | `v0.4` | Project Browser, Asset Pipeline и прямая интеграция с LuBench | ⬜ Запланировано |
 | **4** | `v0.5` | LuBench Live Link и горячая синхронизация ассетов | ⬜ Запланировано |
 | **5** | `v0.6` | Play Mode, Game View и Console | ⬜ Запланировано |
@@ -57,14 +57,14 @@
 
 ---
 
-## Этап 2 — Hierarchy, Inspector и Component System (`v0.3`)
+## Этап 2 — Hierarchy, Inspector и Component System (`v0.3` — выполнено)
 
 Полное управление деревом `GameObject` и системой компонентов `LuminaEngine`.
 
-- [ ] **Окно Hierarchy:** создание примитивов, пустых `GameObject`, света, камер и аудио; drag-and-drop переподчинение (`parent-child`), мультивыделение, дублирование (`Ctrl+D`), переименование (`F2`), поиск/фильтрация, флаги видимости (`Eye`) и блокировки (`Lock`).
-- [ ] **Динамический Inspector:** инспекция `Transform` (Position / Rotation / Scale с плавным перетаскиванием чисел), включение/выключение и сортировка компонентов, меню `Add Component` с нечётким поиском, копирование/вставка параметров, мультиредактирование.
-- [ ] **Теги, слои и флаги:** редактор `Tags`, `Layers` (прямая связь с `CollisionLayers`) и `Static`-флагов (`Batching`, `LOD`, `Navigation`, `Occlusion`).
-- [ ] **Сериализация сцен (`.luscene`):** сохранение, загрузка, автосохранение и индикатор несохранённых изменений (`*`) через `SceneSerializer` из `LuminaEngine`.
+- [x] **Окно Hierarchy:** создание примитивов, пустых `GameObject`, света, камер и аудио; drag-and-drop переподчинение (`parent-child`), мультивыделение, дублирование (`Ctrl+D`), переименование (`F2`), поиск/фильтрация, флаги видимости (`Eye`) и блокировки (`Lock`).
+- [x] **Динамический Inspector:** инспекция `Transform` (Position / Rotation / Scale с плавным перетаскиванием чисел), включение/выключение и сортировка компонентов, меню `Add Component` с нечётким поиском, копирование/вставка параметров, мультиредактирование.
+- [x] **Теги, слои и флаги:** редактор `Tags`, `Layers` (прямая связь с `CollisionLayers`) и `Static`-флагов (`Batching`, `LOD`, `Navigation`, `Occlusion`).
+- [x] **Сериализация сцен (`.luscene`):** сохранение, загрузка, автосохранение и индикатор несохранённых изменений (`*`) через `SceneSerializer` из `LuminaEngine`.
 
 ---
 

@@ -933,3 +933,144 @@ body,
   font-size: 10px;
   font-family: var(--font-mono);
 }
+
+/* Stage 2 — Hierarchy & Dynamic Inspector */
+.search-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1;
+  min-width: 80px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+}
+
+.search-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-main);
+  font-size: 11px;
+  outline: none;
+}
+
+.hierarchy-scene-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 10px;
+  background: var(--bg-root);
+  border-bottom: 1px solid var(--border);
+  font-size: 11px;
+}
+
+.hierarchy-scene-header.drop-target,
+.tree-row.drop-target {
+  outline: 1px solid var(--accent);
+  background: var(--accent-soft);
+}
+
+.tree-row.inactive-node {
+  opacity: 0.48;
+}
+
+.tree-chevron {
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.tree-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0.72;
+}
+
+.tree-row:hover .tree-row-actions {
+  opacity: 1;
+}
+
+.tree-mini-btn {
+  width: 19px;
+  height: 19px;
+  padding: 0;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.tree-mini-btn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--text-main);
+}
+
+.tree-mini-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.inspector-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.scrubber-wrap {
+  display: flex;
+  align-items: center;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.scrubber-wrap:focus-within {
+  border-color: var(--accent);
+}
+
+.scrubber-axis {
+  padding: 0 5px;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: ew-resize;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.scrubber-input {
+  border: none !important;
+  border-radius: 0 !important;
+  padding-left: 2px !important;
+  background: transparent !important;
+}
+
+.prop-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.prop-row:last-child {
+  margin-bottom: 0;
+}

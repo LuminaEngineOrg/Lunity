@@ -8,6 +8,10 @@ import { useEditorStore } from './store/useEditorStore';
 
 export const App: React.FC = () => {
   const theme = useEditorStore((s) => s.settings.theme);
+  const autoSaveEnabled = useEditorStore((s) => s.settings.autoSaveEnabled);
+  const autoSaveIntervalSec = useEditorStore((s) => s.settings.autoSaveIntervalSec);
+  const sceneDirty = useEditorStore((s) => s.sceneDirty);
+  const activeProject = useEditorStore((s) => s.activeProject);
   const undo = useEditorStore((s) => s.undo);
   const redo = useEditorStore((s) => s.redo);
   const saveActiveScene = useEditorStore((s) => s.saveActiveScene);
@@ -15,11 +19,23 @@ export const App: React.FC = () => {
   const setHubOpen = useEditorStore((s) => s.setHubOpen);
   const setSettingsOpen = useEditorStore((s) => s.setSettingsOpen);
   const createSceneNode = useEditorStore((s) => s.createSceneNode);
+  const duplicateSelectedNodes = useEditorStore((s) => s.duplicateSelectedNodes);
   const deleteSelectedNodes = useEditorStore((s) => s.deleteSelectedNodes);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
+
+  useEffect(() => {
+    if (!autoSaveEnabled || !activeProject) return;
+    const ms = Math.max(15, autoSaveIntervalSec) * 1000;
+    const timer = window.setInterval(() => {
+      if (useEditorStore.getState().sceneDirty) {
+        void useEditorStore.getState().saveActiveScene();
+      }
+    }, ms);
+    return () => window.clearInterval(timer);
+  }, [autoSaveEnabled, autoSaveIntervalSec, activeProject, sceneDirty]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -66,6 +82,12 @@ export const App: React.FC = () => {
         return;
       }
 
+      if (ctrl && e.key.toLowerCase() === 'd' && !inInput) {
+        e.preventDefault();
+        duplicateSelectedNodes();
+        return;
+      }
+
       if (ctrl && e.key === ',') {
         e.preventDefault();
         setSettingsOpen(true);
@@ -94,6 +116,7 @@ export const App: React.FC = () => {
     setHubOpen,
     setSettingsOpen,
     createSceneNode,
+    duplicateSelectedNodes,
     deleteSelectedNodes,
   ]);
 

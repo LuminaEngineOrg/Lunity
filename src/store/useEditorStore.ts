@@ -9,7 +9,15 @@ import {
   setActiveTab,
 } from '../core/dockLayout';
 import { CommandHistory, type HistorySnapshot } from '../core/history';
+import { createDefaultComponentProps, DEFAULT_TAGS } from '../core/componentRegistry';
 import { buildTemplateScene, ProjectFS } from '../core/projectFs';
+import {
+  collectSubtreeIds,
+  duplicateNodesWithSubtrees,
+  exportToLuminaSceneFile,
+  importFromSceneFileJson,
+  isDescendant,
+} from '../core/sceneBridge';
 import type {
   CameraProjection,
   OrientationPreset,
@@ -88,6 +96,8 @@ interface EditorState {
   scene: LunitySceneDocument;
   sceneDirty: boolean;
   selectedNodeIds: string[];
+  customTags: string[];
+  componentClipboard: { type: string; props: Record<string, unknown> } | null;
 
   // Dock Workspace
   layoutPreset: LayoutPresetId;
@@ -144,12 +154,38 @@ interface EditorState {
   removeRecentProject: (id: string) => void;
   refreshProjectTree: () => Promise<void>;
   saveActiveScene: () => Promise<void>;
+  loadSceneFile: (relPath: string) => Promise<void>;
 
   // Actions — Scene Editing with Undo/Redo
   selectNode: (nodeId: string | null, additive?: boolean) => void;
-  createSceneNode: (kind: 'empty' | 'box' | 'sphere' | 'light' | 'camera') => void;
+  selectNodeRange: (orderedIds: string[], targetId: string) => void;
+  createSceneNode: (
+    kind:
+      | 'empty'
+      | 'box'
+      | 'sphere'
+      | 'capsule'
+      | 'cylinder'
+      | 'cone'
+      | 'plane'
+      | 'torus'
+      | 'light'
+      | 'point-light'
+      | 'spot-light'
+      | 'camera'
+      | 'audio',
+    parentId?: string | null
+  ) => void;
+  duplicateSelectedNodes: () => void;
   deleteSelectedNodes: () => void;
+  reparentNode: (nodeId: string, newParentId: string | null) => void;
   renameNode: (nodeId: string, newName: string) => void;
+  updateNodePatch: (
+    nodeId: string,
+    patch: Partial<SceneNodeData>,
+    label?: string
+  ) => void;
+  updateSelectedNodesPatch: (patch: Partial<SceneNodeData>, label?: string) => void;
   updateNodeTransform: (
     nodeId: string,
     axis: 'position' | 'rotation' | 'scale',
@@ -177,6 +213,18 @@ interface EditorState {
     }
   ) => void;
   addComponentToSelected: (componentType: string) => void;
+  toggleComponentEnabled: (nodeId: string, componentId: string) => void;
+  updateComponentProp: (
+    nodeId: string,
+    componentId: string,
+    key: string,
+    value: unknown
+  ) => void;
+  removeComponent: (nodeId: string, componentId: string) => void;
+  moveComponentOrder: (nodeId: string, componentId: string, dir: -1 | 1) => void;
+  copyComponent: (nodeId: string, componentId: string) => void;
+  pasteComponentToSelected: () => void;
+  addCustomTag: (tag: string) => void;
 
   // Actions — Scene Viewport
   setViewportPatch: (patch: Partial<EditorState['viewport']>) => void;
@@ -221,6 +269,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   scene: buildTemplateScene('empty-3d', 'Main'),
   sceneDirty: false,
   selectedNodeIds: [],
+  customTags: [...DEFAULT_TAGS],
+  componentClipboard: null,
 
   layoutPreset: initialLayoutData?.preset ?? 'default',
   dockTree: initialLayoutData?.tree ?? createPresetLayout('default'),
@@ -252,7 +302,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     {
       id: 'boot-1',
       level: 'info',
-      message: `Lunity v0.2.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} core attached`,
+      message: `Lunity v0.3.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} core attached`,
       source: 'Lunity.Core',
       timestamp: Date.now(),
       count: 1,
@@ -344,7 +394,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       get().engineVersion
     );
     const sceneRaw = await ProjectFS.readFile(res.rootPath, res.manifest.defaultScene);
-    const scene = JSON.parse(sceneRaw) as LunitySceneDocument;
+    const scene = importFromSceneFileJson(sceneRaw);
 
     const record: RecentProjectRecord = {
       id: res.manifest.id,
@@ -387,7 +437,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     let scene: LunitySceneDocument;
     try {
       const sceneRaw = await ProjectFS.readFile(res.rootPath, res.manifest.defaultScene);
-      scene = JSON.parse(sceneRaw) as LunitySceneDocument;
+      scene = importFromSceneFileJson(sceneRaw);
     } catch {
       scene = buildTemplateScene(res.manifest.template, 'Main');
     }
@@ -442,10 +492,31 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const root = get().projectRootPath;
     const scenePath = get().activeScenePath;
     if (!root) return;
-    await ProjectFS.writeFile(root, scenePath, JSON.stringify(get().scene, null, 2));
+    const payload = exportToLuminaSceneFile(get().scene);
+    await ProjectFS.writeFile(root, scenePath, JSON.stringify(payload, null, 2));
     const entries = await ProjectFS.readTree(root);
     set({ sceneDirty: false, projectEntries: entries });
-    get().log('info', `Saved scene to ${scenePath}`, 'Lunity.Scene');
+    get().log('info', `Saved LuminaEngine scene to ${scenePath}`, 'Lunity.Scene');
+  },
+
+  loadSceneFile: async (relPath) => {
+    const root = get().projectRootPath;
+    if (!root) return;
+    try {
+      const raw = await ProjectFS.readFile(root, relPath);
+      const scene = importFromSceneFileJson(raw);
+      commandHistory.clear();
+      set({
+        activeScenePath: relPath,
+        scene,
+        sceneDirty: false,
+        selectedNodeIds: scene.nodes[0] ? [scene.nodes[0].id] : [],
+        history: commandHistory.getSnapshot(),
+      });
+      get().log('info', `Loaded scene "${scene.name}" from ${relPath}`, 'Lunity.Scene');
+    } catch (err) {
+      get().log('error', `Failed to load scene ${relPath}: ${String(err)}`, 'Lunity.Scene');
+    }
   },
 
   selectNode: (nodeId, additive = false) => {
@@ -465,24 +536,51 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     }
   },
 
-  createSceneNode: (kind) => {
+  selectNodeRange: (orderedIds, targetId) => {
+    const current = get().selectedNodeIds;
+    const anchor = current[current.length - 1];
+    if (!anchor) {
+      set({ selectedNodeIds: [targetId] });
+      return;
+    }
+    const a = orderedIds.indexOf(anchor);
+    const b = orderedIds.indexOf(targetId);
+    if (a < 0 || b < 0) {
+      set({ selectedNodeIds: [targetId] });
+      return;
+    }
+    const [start, end] = a <= b ? [a, b] : [b, a];
+    set({ selectedNodeIds: orderedIds.slice(start, end + 1) });
+  },
+
+  createSceneNode: (kind, parentId = null) => {
     const count = get().scene.nodes.length + 1;
     const id = `node-${kind}-${Date.now().toString(36)}-${count}`;
-    const baseName =
-      kind === 'empty'
-        ? `GameObject (${count})`
-        : kind === 'box'
-          ? `Cube (${count})`
-          : kind === 'sphere'
-            ? `Sphere (${count})`
-            : kind === 'light'
-              ? `Directional Light (${count})`
-              : `Camera (${count})`;
+    const nameMap: Record<string, string> = {
+      empty: `GameObject (${count})`,
+      box: `Cube (${count})`,
+      sphere: `Sphere (${count})`,
+      capsule: `Capsule (${count})`,
+      cylinder: `Cylinder (${count})`,
+      cone: `Cone (${count})`,
+      plane: `Plane (${count})`,
+      torus: `Torus (${count})`,
+      light: `Directional Light (${count})`,
+      'point-light': `Point Light (${count})`,
+      'spot-light': `Spot Light (${count})`,
+      camera: `Camera (${count})`,
+      audio: `Audio Source (${count})`,
+    };
+    const baseName = nameMap[kind] ?? `GameObject (${count})`;
+    const isPrimitive = ['box', 'sphere', 'capsule', 'cylinder', 'cone', 'plane', 'torus'].includes(
+      kind
+    );
+    const isLight = kind === 'light' || kind === 'point-light' || kind === 'spot-light';
 
     const newNode: SceneNodeData = {
       id,
       name: baseName,
-      parentId: null,
+      parentId,
       active: true,
       visible: true,
       locked: false,
@@ -490,26 +588,38 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       layer: 0,
       staticFlags: { batching: false, lod: false, navigation: false, occlusion: false },
       transform: {
-        position: kind === 'light' ? [4, 8, 4] : [0, 1, 0],
-        rotation: kind === 'light' ? [-45, 30, 0] : [0, 0, 0],
-        scale: [1, 1, 1],
+        position: isLight ? [3, 6, 3] : kind === 'plane' ? [0, 0, 0] : [0, 1, 0],
+        rotation: kind === 'light' ? [-45, 30, 0] : kind === 'plane' ? [-90, 0, 0] : [0, 0, 0],
+        scale: kind === 'plane' ? [8, 8, 1] : [1, 1, 1],
       },
-      primitive: kind === 'box' || kind === 'sphere' ? kind : null,
-      material:
-        kind === 'box' || kind === 'sphere'
-          ? {
-              color: kind === 'box' ? '#4f8cff' : '#3ddc97',
-              roughness: 0.45,
-              metalness: 0.15,
-              emissive: '#000000',
-              emissiveIntensity: 0,
-              wireframe: false,
-            }
-          : undefined,
-      light:
-        kind === 'light'
-          ? { kind: 'directional', color: '#ffffff', intensity: 1.8, castShadow: true }
-          : undefined,
+      primitive: isPrimitive ? (kind as SceneNodeData['primitive']) : null,
+      material: isPrimitive
+        ? {
+            color:
+              kind === 'box'
+                ? '#4f8cff'
+                : kind === 'sphere'
+                  ? '#3ddc97'
+                  : kind === 'torus'
+                    ? '#f5b942'
+                    : '#94a3b8',
+            roughness: 0.45,
+            metalness: 0.18,
+            emissive: '#000000',
+            emissiveIntensity: 0,
+            wireframe: false,
+          }
+        : undefined,
+      light: isLight
+        ? {
+            kind:
+              kind === 'point-light' ? 'point' : kind === 'spot-light' ? 'spot' : 'directional',
+            color: '#fff4e0',
+            intensity: kind === 'light' ? 1.8 : 4.0,
+            castShadow: true,
+            range: 30,
+          }
+        : undefined,
       camera:
         kind === 'camera'
           ? { fov: 60, near: 0.1, far: 1000, isMain: false, clearColor: '#141923' }
@@ -521,10 +631,19 @@ export const useEditorStore = create<EditorState>((set, get) => ({
                 id: `cmp-${id}`,
                 type: 'CameraComponent',
                 enabled: true,
-                props: { fov: 60, near: 0.1, far: 1000 },
+                props: createDefaultComponentProps('CameraComponent'),
               },
             ]
-          : [],
+          : kind === 'audio'
+            ? [
+                {
+                  id: `cmp-${id}`,
+                  type: 'AudioSourceComponent',
+                  enabled: true,
+                  props: createDefaultComponentProps('AudioSourceComponent'),
+                },
+              ]
+            : [],
     };
 
     const prevSelection = [...get().selectedNodeIds];
@@ -549,18 +668,54 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     get().log('info', `Created GameObject "${baseName}"`, 'Lunity.Scene');
   },
 
-  deleteSelectedNodes: () => {
-    const ids = new Set(get().selectedNodeIds);
-    if (ids.size === 0) return;
+  duplicateSelectedNodes: () => {
+    const sel = get().selectedNodeIds;
+    if (sel.length === 0) return;
     const prevNodes = get().scene.nodes.map(cloneNode);
-    const prevSelection = [...get().selectedNodeIds];
+    const { nextNodes, newRootIds } = duplicateNodesWithSubtrees(prevNodes, sel);
+    if (newRootIds.length === 0) return;
+    const nextSnap = nextNodes.map(cloneNode);
+    const prevSel = [...sel];
+
     commandHistory.execute({
-      label: `Delete ${ids.size} object(s)`,
+      label: `Duplicate ${newRootIds.length} object(s)`,
+      execute: () => {
+        set((s) => ({
+          scene: { ...s.scene, nodes: nextSnap.map(cloneNode) },
+          selectedNodeIds: [...newRootIds],
+          sceneDirty: true,
+        }));
+      },
+      undo: () => {
+        set((s) => ({
+          scene: { ...s.scene, nodes: prevNodes.map(cloneNode) },
+          selectedNodeIds: prevSel,
+          sceneDirty: true,
+        }));
+      },
+    });
+    set({ history: commandHistory.getSnapshot() });
+  },
+
+  deleteSelectedNodes: () => {
+    const sel = get().selectedNodeIds;
+    if (sel.length === 0) return;
+    const currentNodes = get().scene.nodes;
+    const removeIds = new Set<string>();
+    for (const id of sel) {
+      for (const subId of collectSubtreeIds(currentNodes, id)) {
+        removeIds.add(subId);
+      }
+    }
+    const prevNodes = currentNodes.map(cloneNode);
+    const prevSelection = [...sel];
+    commandHistory.execute({
+      label: `Delete ${removeIds.size} object(s)`,
       execute: () => {
         set((s) => ({
           scene: {
             ...s.scene,
-            nodes: s.scene.nodes.filter((n) => !ids.has(n.id)),
+            nodes: s.scene.nodes.filter((n) => !removeIds.has(n.id)),
           },
           selectedNodeIds: [],
           sceneDirty: true,
@@ -570,6 +725,115 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         set((s) => ({
           scene: { ...s.scene, nodes: prevNodes.map(cloneNode) },
           selectedNodeIds: prevSelection,
+          sceneDirty: true,
+        }));
+      },
+    });
+    set({ history: commandHistory.getSnapshot() });
+  },
+
+  reparentNode: (nodeId, newParentId) => {
+    const nodes = get().scene.nodes;
+    const node = nodes.find((n) => n.id === nodeId);
+    if (!node || node.parentId === newParentId) return;
+    if (newParentId && isDescendant(nodes, nodeId, newParentId)) {
+      get().log('warn', 'Cannot parent a GameObject under its own descendant.', 'Lunity.Hierarchy');
+      return;
+    }
+    const oldParentId = node.parentId;
+    commandHistory.execute({
+      label: `Reparent "${node.name}"`,
+      execute: () => {
+        set((s) => ({
+          scene: {
+            ...s.scene,
+            nodes: s.scene.nodes.map((n) =>
+              n.id === nodeId ? { ...n, parentId: newParentId } : n
+            ),
+          },
+          sceneDirty: true,
+        }));
+      },
+      undo: () => {
+        set((s) => ({
+          scene: {
+            ...s.scene,
+            nodes: s.scene.nodes.map((n) =>
+              n.id === nodeId ? { ...n, parentId: oldParentId } : n
+            ),
+          },
+          sceneDirty: true,
+        }));
+      },
+    });
+    set({ history: commandHistory.getSnapshot() });
+  },
+
+  updateNodePatch: (nodeId, patch, label) => {
+    const target = get().scene.nodes.find((n) => n.id === nodeId);
+    if (!target) return;
+    const before = cloneNode(target);
+    const after: SceneNodeData = {
+      ...before,
+      ...patch,
+      staticFlags: patch.staticFlags
+        ? { ...before.staticFlags, ...patch.staticFlags }
+        : before.staticFlags,
+      material: patch.material
+        ? { ...(before.material ?? { color: '#ffffff', roughness: 0.5, metalness: 0, emissive: '#000000', emissiveIntensity: 0, wireframe: false }), ...patch.material }
+        : before.material,
+      light: patch.light && before.light ? { ...before.light, ...patch.light } : patch.light ?? before.light,
+      camera: patch.camera && before.camera ? { ...before.camera, ...patch.camera } : patch.camera ?? before.camera,
+    };
+
+    commandHistory.execute({
+      label: label ?? `Edit ${target.name}`,
+      execute: () => {
+        set((s) => ({
+          scene: {
+            ...s.scene,
+            nodes: s.scene.nodes.map((n) => (n.id === nodeId ? cloneNode(after) : n)),
+          },
+          sceneDirty: true,
+        }));
+      },
+      undo: () => {
+        set((s) => ({
+          scene: {
+            ...s.scene,
+            nodes: s.scene.nodes.map((n) => (n.id === nodeId ? cloneNode(before) : n)),
+          },
+          sceneDirty: true,
+        }));
+      },
+    });
+    set({ history: commandHistory.getSnapshot() });
+  },
+
+  updateSelectedNodesPatch: (patch, label) => {
+    const ids = new Set(get().selectedNodeIds);
+    if (ids.size === 0) return;
+    const prevNodes = get().scene.nodes.map(cloneNode);
+    const nextNodes = prevNodes.map((n) =>
+      ids.has(n.id)
+        ? {
+            ...n,
+            ...patch,
+            staticFlags: patch.staticFlags ? { ...n.staticFlags, ...patch.staticFlags } : n.staticFlags,
+          }
+        : n
+    );
+    commandHistory.execute({
+      label: label ?? `Multi-edit ${ids.size} objects`,
+      execute: () => {
+        set((s) => ({
+          scene: { ...s.scene, nodes: nextNodes.map(cloneNode) },
+          sceneDirty: true,
+        }));
+      },
+      undo: () => {
+        set((s) => ({
+          scene: { ...s.scene, nodes: prevNodes.map(cloneNode) },
           sceneDirty: true,
         }));
       },
@@ -759,17 +1023,10 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const target = get().scene.nodes.find((n) => n.id === selectedId);
     if (!target) return;
     const newComp = {
-      id: `cmp-${Date.now().toString(36)}`,
+      id: `cmp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
       type: componentType,
       enabled: true,
-      props:
-        componentType === 'BoxCollider'
-          ? { size: [1, 1, 1], isTrigger: false }
-          : componentType === 'RigidBody'
-            ? { mass: 1, useGravity: true, isKinematic: false }
-            : componentType === 'CameraComponent'
-              ? { fov: 60, near: 0.1, far: 1000, isMain: false }
-              : {},
+      props: createDefaultComponentProps(componentType),
     };
 
     commandHistory.execute({
@@ -801,6 +1058,225 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     });
     set({ history: commandHistory.getSnapshot() });
     get().log('info', `Added ${componentType} to "${target.name}"`, 'Lunity.Inspector');
+  },
+
+  toggleComponentEnabled: (nodeId, componentId) => {
+    const node = get().scene.nodes.find((n) => n.id === nodeId);
+    const cmp = node?.components.find((c) => c.id === componentId);
+    if (!node || !cmp) return;
+    const nextVal = !cmp.enabled;
+    commandHistory.execute({
+      label: `${nextVal ? 'Enable' : 'Disable'} ${cmp.type}`,
+      execute: () => {
+        set((s) => ({
+          scene: {
+            ...s.scene,
+            nodes: s.scene.nodes.map((n) =>
+              n.id === nodeId
+                ? {
+                    ...n,
+                    components: n.components.map((c) =>
+                      c.id === componentId ? { ...c, enabled: nextVal } : c
+                    ),
+                  }
+                : n
+            ),
+          },
+          sceneDirty: true,
+        }));
+      },
+      undo: () => {
+        set((s) => ({
+          scene: {
+            ...s.scene,
+            nodes: s.scene.nodes.map((n) =>
+              n.id === nodeId
+                ? {
+                    ...n,
+                    components: n.components.map((c) =>
+                      c.id === componentId ? { ...c, enabled: !nextVal } : c
+                    ),
+                  }
+                : n
+            ),
+          },
+          sceneDirty: true,
+        }));
+      },
+    });
+    set({ history: commandHistory.getSnapshot() });
+  },
+
+  updateComponentProp: (nodeId, componentId, key, value) => {
+    const node = get().scene.nodes.find((n) => n.id === nodeId);
+    const cmp = node?.components.find((c) => c.id === componentId);
+    if (!node || !cmp) return;
+    const prevVal = cmp.props[key];
+    commandHistory.execute({
+      label: `Edit ${cmp.type}.${key}`,
+      execute: () => {
+        set((s) => ({
+          scene: {
+            ...s.scene,
+            nodes: s.scene.nodes.map((n) =>
+              n.id === nodeId
+                ? {
+                    ...n,
+                    components: n.components.map((c) =>
+                      c.id === componentId ? { ...c, props: { ...c.props, [key]: value } } : c
+                    ),
+                  }
+                : n
+            ),
+          },
+          sceneDirty: true,
+        }));
+      },
+      undo: () => {
+        set((s) => ({
+          scene: {
+            ...s.scene,
+            nodes: s.scene.nodes.map((n) =>
+              n.id === nodeId
+                ? {
+                    ...n,
+                    components: n.components.map((c) =>
+                      c.id === componentId ? { ...c, props: { ...c.props, [key]: prevVal } } : c
+                    ),
+                  }
+                : n
+            ),
+          },
+          sceneDirty: true,
+        }));
+      },
+    });
+    set({ history: commandHistory.getSnapshot() });
+  },
+
+  removeComponent: (nodeId, componentId) => {
+    const node = get().scene.nodes.find((n) => n.id === nodeId);
+    const cmp = node?.components.find((c) => c.id === componentId);
+    if (!node || !cmp) return;
+    const prevComps = JSON.parse(JSON.stringify(node.components));
+    commandHistory.execute({
+      label: `Remove ${cmp.type}`,
+      execute: () => {
+        set((s) => ({
+          scene: {
+            ...s.scene,
+            nodes: s.scene.nodes.map((n) =>
+              n.id === nodeId
+                ? { ...n, components: n.components.filter((c) => c.id !== componentId) }
+                : n
+            ),
+          },
+          sceneDirty: true,
+        }));
+      },
+      undo: () => {
+        set((s) => ({
+          scene: {
+            ...s.scene,
+            nodes: s.scene.nodes.map((n) =>
+              n.id === nodeId ? { ...n, components: prevComps } : n
+            ),
+          },
+          sceneDirty: true,
+        }));
+      },
+    });
+    set({ history: commandHistory.getSnapshot() });
+  },
+
+  moveComponentOrder: (nodeId, componentId, dir) => {
+    const node = get().scene.nodes.find((n) => n.id === nodeId);
+    if (!node) return;
+    const idx = node.components.findIndex((c) => c.id === componentId);
+    const targetIdx = idx + dir;
+    if (idx < 0 || targetIdx < 0 || targetIdx >= node.components.length) return;
+    const reordered = [...node.components];
+    const [moved] = reordered.splice(idx, 1);
+    reordered.splice(targetIdx, 0, moved);
+    set((s) => ({
+      scene: {
+        ...s.scene,
+        nodes: s.scene.nodes.map((n) =>
+          n.id === nodeId ? { ...n, components: reordered } : n
+        ),
+      },
+      sceneDirty: true,
+    }));
+  },
+
+  copyComponent: (nodeId, componentId) => {
+    const node = get().scene.nodes.find((n) => n.id === nodeId);
+    const cmp = node?.components.find((c) => c.id === componentId);
+    if (!cmp) return;
+    set({
+      componentClipboard: {
+        type: cmp.type,
+        props: JSON.parse(JSON.stringify(cmp.props)),
+      },
+    });
+    get().log('info', `Copied ${cmp.type} values`, 'Lunity.Inspector');
+  },
+
+  pasteComponentToSelected: () => {
+    const clip = get().componentClipboard;
+    const selectedId = get().selectedNodeIds[0];
+    if (!clip || !selectedId) return;
+    const target = get().scene.nodes.find((n) => n.id === selectedId);
+    if (!target) return;
+    const existing = target.components.find((c) => c.type === clip.type);
+    const prevComps = JSON.parse(JSON.stringify(target.components));
+    const nextComps = existing
+      ? target.components.map((c) =>
+          c.id === existing.id ? { ...c, props: JSON.parse(JSON.stringify(clip.props)) } : c
+        )
+      : [
+          ...target.components,
+          {
+            id: `cmp-paste-${Date.now().toString(36)}`,
+            type: clip.type,
+            enabled: true,
+            props: JSON.parse(JSON.stringify(clip.props)),
+          },
+        ];
+
+    commandHistory.execute({
+      label: `Paste ${clip.type} to ${target.name}`,
+      execute: () => {
+        set((s) => ({
+          scene: {
+            ...s.scene,
+            nodes: s.scene.nodes.map((n) =>
+              n.id === selectedId ? { ...n, components: nextComps } : n
+            ),
+          },
+          sceneDirty: true,
+        }));
+      },
+      undo: () => {
+        set((s) => ({
+          scene: {
+            ...s.scene,
+            nodes: s.scene.nodes.map((n) =>
+              n.id === selectedId ? { ...n, components: prevComps } : n
+            ),
+          },
+          sceneDirty: true,
+        }));
+      },
+    });
+    set({ history: commandHistory.getSnapshot() });
+    get().log('info', `Pasted ${clip.type} onto "${target.name}"`, 'Lunity.Inspector');
+  },
+
+  addCustomTag: (tag) => {
+    const clean = tag.trim();
+    if (!clean || get().customTags.includes(clean)) return;
+    set((s) => ({ customTags: [...s.customTags, clean] }));
   },
 
   undo: () => {

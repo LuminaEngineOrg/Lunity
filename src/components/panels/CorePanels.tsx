@@ -1,20 +1,17 @@
 import React from 'react';
 import {
-  Box,
-  Camera,
   FileCode2,
   FileJson,
   FileText,
   Folder,
   Gamepad2,
-  Plus,
   RefreshCw,
-  Sun,
-  Trash2,
 } from 'lucide-react';
-import type { DockPanelId, SceneNodeData } from '../../core/types';
+import type { DockPanelId } from '../../core/types';
 import { useEditorStore } from '../../store/useEditorStore';
 import { getTranslations } from '../../utils/i18n';
+import { HierarchyPanel } from './HierarchyPanel';
+import { InspectorPanel } from './InspectorPanel';
 import { SceneViewportPanel } from './SceneViewportPanel';
 
 const GamePreviewPanel: React.FC = () => {
@@ -39,171 +36,16 @@ const GamePreviewPanel: React.FC = () => {
   );
 };
 
-const HierarchyPanel: React.FC = () => {
-  const scene = useEditorStore((s) => s.scene);
-  const selectedNodeIds = useEditorStore((s) => s.selectedNodeIds);
-  const selectNode = useEditorStore((s) => s.selectNode);
-  const createSceneNode = useEditorStore((s) => s.createSceneNode);
-  const deleteSelectedNodes = useEditorStore((s) => s.deleteSelectedNodes);
-  const requestFocusSelected = useEditorStore((s) => s.requestFocusSelected);
-
-  const iconForNode = (node: SceneNodeData) => {
-    if (node.camera) return <Camera size={13} style={{ color: 'var(--accent)' }} />;
-    if (node.light) return <Sun size={13} style={{ color: 'var(--accent-warn)' }} />;
-    return <Box size={13} style={{ color: 'var(--accent-green)' }} />;
-  };
-
-  return (
-    <>
-      <div className="panel-toolbar">
-        <span style={{ fontWeight: 600 }}>{scene.name}.luscene</span>
-        <div style={{ display: 'flex', gap: 4 }}>
-          <button className="icon-btn" title="Add Cube" onClick={() => createSceneNode('box')}>
-            <Plus size={12} />
-          </button>
-          <button
-            className="icon-btn"
-            title="Delete Selected"
-            disabled={selectedNodeIds.length === 0}
-            onClick={deleteSelectedNodes}
-          >
-            <Trash2 size={12} />
-          </button>
-        </div>
-      </div>
-      <div className="panel-content">
-        {scene.nodes.map((node) => {
-          const selected = selectedNodeIds.includes(node.id);
-          return (
-            <div
-              key={node.id}
-              className={`tree-row ${selected ? 'selected' : ''}`}
-              onClick={(e) => selectNode(node.id, e.ctrlKey || e.metaKey)}
-              onDoubleClick={() => {
-                selectNode(node.id, false);
-                requestFocusSelected();
-              }}
-            >
-              <div className="tree-row-main">
-                {iconForNode(node)}
-                <span>{node.name}</span>
-              </div>
-              <span className="tree-tag">{node.tag}</span>
-            </div>
-          );
-        })}
-      </div>
-    </>
-  );
-};
-
-const InspectorPanel: React.FC = () => {
-  const scene = useEditorStore((s) => s.scene);
-  const selectedNodeIds = useEditorStore((s) => s.selectedNodeIds);
-  const renameNode = useEditorStore((s) => s.renameNode);
-  const updateNodeTransform = useEditorStore((s) => s.updateNodeTransform);
-  const addComponentToSelected = useEditorStore((s) => s.addComponentToSelected);
-
-  const selected = scene.nodes.find((n) => n.id === selectedNodeIds[0]) ?? null;
-
-  if (!selected) {
-    return (
-      <div className="panel-content" style={{ color: 'var(--text-muted)' }}>
-        Select a GameObject in Hierarchy to inspect its Transform and Components.
-      </div>
-    );
-  }
-
-  const editVec3 = (
-    axis: 'position' | 'rotation' | 'scale',
-    index: 0 | 1 | 2,
-    raw: string
-  ) => {
-    const num = Number(raw);
-    if (!Number.isFinite(num)) return;
-    const next: [number, number, number] = [...selected.transform[axis]];
-    next[index] = num;
-    updateNodeTransform(selected.id, axis, next);
-  };
-
-  return (
-    <div className="panel-content">
-      <div className="inspector-section">
-        <div className="inspector-section-title">
-          <span>GameObject</span>
-          <span className="tree-tag">{selected.tag}</span>
-        </div>
-        <input
-          className="field-input"
-          style={{ height: 28, fontFamily: 'var(--font-ui)', fontSize: 12 }}
-          value={selected.name}
-          onChange={(e) => renameNode(selected.id, e.target.value)}
-        />
-      </div>
-
-      <div className="inspector-section">
-        <div className="inspector-section-title">
-          <span>Transform</span>
-        </div>
-        {(['position', 'rotation', 'scale'] as const).map((axis) => (
-          <div className="vec3-row" key={axis}>
-            <span style={{ color: 'var(--text-muted)', textTransform: 'capitalize' }}>
-              {axis}
-            </span>
-            {([0, 1, 2] as const).map((i) => (
-              <input
-                key={i}
-                type="number"
-                step={axis === 'rotation' ? 1 : 0.1}
-                className="field-input"
-                value={selected.transform[axis][i]}
-                onChange={(e) => editVec3(axis, i, e.target.value)}
-              />
-            ))}
-          </div>
-        ))}
-      </div>
-
-      {selected.components.map((comp) => (
-        <div className="inspector-section" key={comp.id}>
-          <div className="inspector-section-title">
-            <span>{comp.type}</span>
-            <span className="chip">{comp.enabled ? 'ON' : 'OFF'}</span>
-          </div>
-          <pre
-            style={{
-              margin: 0,
-              fontFamily: 'var(--font-mono)',
-              fontSize: 10,
-              color: 'var(--text-muted)',
-              whiteSpace: 'pre-wrap',
-            }}
-          >
-            {JSON.stringify(comp.props, null, 2)}
-          </pre>
-        </div>
-      ))}
-
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-        <button className="icon-btn" onClick={() => addComponentToSelected('BoxCollider')}>
-          + BoxCollider
-        </button>
-        <button className="icon-btn" onClick={() => addComponentToSelected('RigidBody')}>
-          + RigidBody
-        </button>
-      </div>
-    </div>
-  );
-};
-
 const ProjectBrowserPanel: React.FC = () => {
   const entries = useEditorStore((s) => s.projectEntries);
   const activeProject = useEditorStore((s) => s.activeProject);
   const refreshProjectTree = useEditorStore((s) => s.refreshProjectTree);
+  const loadSceneFile = useEditorStore((s) => s.loadSceneFile);
 
   const iconForEntry = (isDir: boolean, ext: string) => {
     if (isDir) return <Folder size={22} style={{ color: 'var(--accent-warn)' }} />;
-    if (ext === 'ts' || ext === 'js') return <FileCode2 size={22} style={{ color: 'var(--accent)' }} />;
+    if (ext === 'ts' || ext === 'js')
+      return <FileCode2 size={22} style={{ color: 'var(--accent)' }} />;
     if (ext === 'json' || ext === 'luscene')
       return <FileJson size={22} style={{ color: 'var(--accent-green)' }} />;
     return <FileText size={22} style={{ color: 'var(--text-muted)' }} />;
@@ -226,7 +68,16 @@ const ProjectBrowserPanel: React.FC = () => {
       <div className="panel-content">
         <div className="asset-grid">
           {entries.map((entry) => (
-            <div className="asset-card" key={entry.relPath} title={entry.relPath}>
+            <div
+              className="asset-card"
+              key={entry.relPath}
+              title={entry.relPath}
+              onDoubleClick={() => {
+                if (!entry.isDir && entry.extension === 'luscene') {
+                  void loadSceneFile(entry.relPath);
+                }
+              }}
+            >
               {iconForEntry(entry.isDir, entry.extension)}
               <div className="asset-card-name">{entry.relPath}</div>
             </div>

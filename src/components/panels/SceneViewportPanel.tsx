@@ -616,7 +616,11 @@ export const SceneViewportPanel: React.FC = () => {
           let cur: THREE.Object3D | null = h.object;
           while (cur) {
             if (typeof cur.userData.lunityNodeId === 'string') {
-              pickedId = cur.userData.lunityNodeId;
+              const candidateId = cur.userData.lunityNodeId;
+              const nodeMeta = sceneDocRef.current.nodes.find((n) => n.id === candidateId);
+              if (!nodeMeta?.locked) {
+                pickedId = candidateId;
+              }
               break;
             }
             cur = cur.parent;
@@ -880,8 +884,19 @@ export const SceneViewportPanel: React.FC = () => {
         }
       }
 
-      st.contentGroup.add(rootObj);
       st.nodeObjectMap.set(node.id, rootObj);
+    }
+
+    // Wire true parent-child hierarchy in 3D scene graph
+    for (const node of sceneDoc.nodes) {
+      const obj = st.nodeObjectMap.get(node.id);
+      if (!obj) continue;
+      const parentObj = node.parentId ? st.nodeObjectMap.get(node.parentId) : null;
+      if (parentObj && parentObj !== obj) {
+        parentObj.add(obj);
+      } else {
+        st.contentGroup.add(obj);
+      }
     }
 
     // Attach TransformControls & Selection BoxHelper to primary selected node
