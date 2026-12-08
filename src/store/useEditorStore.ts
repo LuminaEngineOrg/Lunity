@@ -34,6 +34,11 @@ import {
   type LunityPrefabFile,
 } from '../core/prefabSystem';
 import {
+  createDefaultAudioMixer,
+  type AudioMixerState,
+  type ProceduralSoundSpec,
+} from '../core/audioMixer';
+import {
   createDefaultAnimationClip,
   createDefaultAnimatorMachine,
   type AnimationClipDoc,
@@ -245,6 +250,10 @@ interface EditorState {
   animatorMachine: AnimatorMachineDoc;
   animationModalOpen: boolean;
 
+  // Stage 12 — Audio Studio & Mixer
+  audioMixer: AudioMixerState;
+  audioModalOpen: boolean;
+
   // Undo / Redo
   history: HistorySnapshot;
 
@@ -421,6 +430,11 @@ interface EditorState {
   updateAnimatorMachine: (machine: AnimatorMachineDoc) => void;
   saveAnimationToProject: () => Promise<void>;
 
+  // Actions — Stage 12 Audio Mixer & Synth
+  setAudioModalOpen: (open: boolean) => void;
+  updateAudioMixer: (mixer: AudioMixerState) => void;
+  saveProceduralSoundToProject: (spec: ProceduralSoundSpec) => Promise<void>;
+
   // Actions — Undo / Redo & Console
   undo: () => void;
   redo: () => void;
@@ -527,13 +541,16 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   animatorMachine: createDefaultAnimatorMachine(),
   animationModalOpen: false,
 
+  audioMixer: createDefaultAudioMixer(),
+  audioModalOpen: false,
+
   history: commandHistory.getSnapshot(),
 
   logs: [
     {
       id: 'boot-1',
       level: 'info',
-      message: `Lunity v0.12.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} · Animation & State Machine ready`,
+      message: `Lunity v0.13.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} · Audio Mixer & Synth Lab ready`,
       source: 'Lunity.Core',
       timestamp: Date.now(),
       count: 1,
@@ -1922,6 +1939,18 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const entries = await ProjectFS.readTree(root);
     set({ projectEntries: entries });
     get().log('info', `Saved Animation Clip to ${relPath}`, 'Lunity.Animation');
+  },
+
+  setAudioModalOpen: (open) => set({ audioModalOpen: open }),
+  updateAudioMixer: (mixer) => set({ audioMixer: mixer }),
+  saveProceduralSoundToProject: async (spec) => {
+    const root = get().projectRootPath;
+    if (!root) return;
+    const relPath = `Assets/${spec.name.replace(/\s+/g, '_')}.lusound.json`;
+    await ProjectFS.writeFile(root, relPath, JSON.stringify(spec, null, 2));
+    const entries = await ProjectFS.readTree(root);
+    set({ projectEntries: entries });
+    get().log('info', `Saved procedural sound preset to ${relPath}`, 'Lunity.Audio');
   },
 
   addComponentToSelected: (componentType) => {

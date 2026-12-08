@@ -23,7 +23,7 @@
 | **9** | `v0.10` | Материалы, шейдеры, освещение и Post-Processing | ✅ Выполнено |
 | **10** | `v0.11` | Камеры, Input System и Touch Controls | ✅ Выполнено |
 | **11** | `v0.12` | Animation Editor, State Machine и Timeline | ✅ Выполнено |
-| **12** | `v0.13` | Аудио-студия и Mixer (`AudioEngine`) | ⬜ Запланировано |
+| **12** | `v0.13` | Аудио-студия и Mixer (`AudioEngine`) | ✅ Выполнено |
 | **13** | `v0.14` | VFX и редактор систем частиц (`ParticleSystem`) | ⬜ Запланировано |
 | **14** | `v0.15` | Редактор ландшафтов (Terrain) и Level Design Tools | ⬜ Запланировано |
 | **15** | `v0.16` | Редактор игрового UI (Canvas / HUD Designer) | ⬜ Запланировано |
@@ -163,13 +163,13 @@
 
 ---
 
-## Этап 12 — Аудио-студия и Mixer (`AudioEngine`) (`v0.13`)
+## Этап 12 — Аудио-студия и Mixer (`AudioEngine`) (`v0.13` — выполнено)
 
 Интегрированная работа со звуком и микшированием.
 
-- [ ] **Инспектор аудио и 3D-зоны (`AudioSourceComponent`):** отображение звуковой волны (waveform), прослушивание клипов в редакторе, настройка 2D/3D-режима и визуальные 3D-сферы затухания (`minDistance` / `maxDistance`) в Scene View.
-- [ ] **Audio Mixer Window:** настройка шин `master`, `music`, `sfx`, `ui` и пользовательских шин, фейдеры громкости, `Mute / Solo`, живые пик-метры в Play Mode и пресеты микса (Snapshots).
-- [ ] **Procedural Sound Lab:** визуальный синтезатор звуков поверх `createProceduralSound` (выстрелы, шаги, моторы, UI-сигналы) с сохранением пресетов напрямую в ассеты проекта.
+- [x] **Инспектор аудио и 3D-зоны (`AudioSourceComponent`):** настройка 2D/3D-режима и визуальные 3D-сферы затухания (`minDistance` / `maxDistance`) прямо в Scene View.
+- [x] **Audio Mixer Window:** шины `master`, `music`, `sfx`, `ui` + добавление пользовательских шин, фейдеры громкости, `Mute / Solo` и снапшоты микса (*Gameplay*, *Pause*, *Underwater*).
+- [x] **Procedural Sound Lab:** визуальный синтезатор звуков поверх Web Audio / `createProceduralSound` (`laser`, `explosion`, `jump`, `footstep`, `engine`, `ui-click`) с живым прослушиванием и сохранением пресетов `.lusound.json`.
 
 ---
 

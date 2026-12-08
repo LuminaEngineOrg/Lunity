@@ -351,7 +351,7 @@ function buildColliderGizmos(
         torus.position.copy(anchorPos);
         torus.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), axisDir);
         group.add(torus);
-      } else if (jointType === 'spring') {
+      if (jointType === 'spring') {
         const pts: THREE.Vector3[] = [];
         for (let i = 0; i <= 24; i++) {
           const t = i / 24;
@@ -364,6 +364,20 @@ function buildColliderGizmos(
         );
         group.add(coil);
       }
+      hasAny = true;
+    } else if (cmp.type === 'AudioSourceComponent' && cmp.props.spatial !== false) {
+      const minD = Math.max(0.25, Number(cmp.props.minDistance ?? 2));
+      const maxD = Math.max(minD + 0.5, Math.min(25, Number(cmp.props.maxDistance ?? 12)));
+      const inner = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.SphereGeometry(minD, 12, 8)),
+        new THREE.LineBasicMaterial({ color: '#c084fc', transparent: true, opacity: 0.7 })
+      );
+      const outer = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.SphereGeometry(maxD, 14, 10)),
+        new THREE.LineBasicMaterial({ color: '#a855f7', transparent: true, opacity: 0.25 })
+      );
+      group.add(inner);
+      group.add(outer);
       hasAny = true;
     }
   }

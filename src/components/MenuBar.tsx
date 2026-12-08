@@ -42,6 +42,7 @@ export const MenuBar: React.FC = () => {
   const setLightingModalOpen = useEditorStore((s) => s.setLightingModalOpen);
   const setInputModalOpen = useEditorStore((s) => s.setInputModalOpen);
   const setAnimationModalOpen = useEditorStore((s) => s.setAnimationModalOpen);
+  const setAudioModalOpen = useEditorStore((s) => s.setAudioModalOpen);
   const startPlayMode = useEditorStore((s) => s.startPlayMode);
   const stopPlayMode = useEditorStore((s) => s.stopPlayMode);
   const togglePausePlayMode = useEditorStore((s) => s.togglePausePlayMode);
@@ -298,6 +299,12 @@ export const MenuBar: React.FC = () => {
             >
               <span>Animation Timeline &amp; State Machine...</span>
             </button>
+            <button
+              className="menu-item"
+              onClick={() => runAndClose(() => setAudioModalOpen(true))}
+            >
+              <span>Audio Mixer &amp; Procedural Sound Lab...</span>
+            </button>
           </>
         );
       case 'window':
@@ -375,7 +382,7 @@ export const MenuBar: React.FC = () => {
         >
           <Box size={14} />
           <span>Lunity</span>
-          <span className="brand-version">v0.12</span>
+          <span className="brand-version">v0.13</span>
         </button>
 
         {menuDefs.map((m) => (
