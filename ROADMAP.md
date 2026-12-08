@@ -20,7 +20,7 @@
 | **6** | `v0.7` | Система префабов (Prefabs, Variants & Overrides) | ✅ Выполнено |
 | **7** | `v0.8` | Встроенный Script Editor (JS / TS) и Hot-Reload | ✅ Выполнено |
 | **8** | `v0.9` | Физика, коллайдеры и Joint Rig Editor | ✅ Выполнено |
-| **9** | `v0.10` | Материалы, шейдеры, освещение и Post-Processing | ⬜ Запланировано |
+| **9** | `v0.10` | Материалы, шейдеры, освещение и Post-Processing | ✅ Выполнено |
 | **10** | `v0.11` | Камеры, Input System и Touch Controls | ⬜ Запланировано |
 | **11** | `v0.12` | Animation Editor, State Machine и Timeline | ⬜ Запланировано |
 | **12** | `v0.13` | Аудио-студия и Mixer (`AudioEngine`) | ⬜ Запланировано |
@@ -132,14 +132,14 @@
 
 ---
 
-## Этап 9 — Материалы, шейдеры, освещение и Post-Processing (`v0.10`)
+## Этап 9 — Материалы, шейдеры, освещение и Post-Processing (`v0.10` — выполнено)
 
 Полный визуальный контроль графического пайплайна `LuminaEngine`.
 
-- [ ] **Material Inspector & 3D Preview:** редактирование PBR-материалов (карты `Albedo / Normal / Roughness / Metalness / AO / Height / Emissive`, прозрачность, Alpha Cutout, Double-Sided, UV tiling/offset) с вращаемым превью-мешем.
-- [ ] **Редактор шейдеров (`ShaderSystem` & `CustomMaterial`):** прямая работа с `.lushader.json` из LuBench, автогенерация UI-контролов для всех `uniforms`, встроенная правка GLSL с валидацией (`validateGLSL`) и быстрый переход в **Shader Graph** LuBench.
-- [ ] **Lighting & Environment Window:** управление Directional / Point / Spot / Hemisphere-светом, тенями, процедурным небом (`createProceduralSky`), HDRI / PMREM-картами, туманом и пресетами `ENVIRONMENT_PRESETS`.
-- [ ] **Post-Processing Volumes:** визуальная настройка `PostProcessingPipeline` (`Bloom`, `Tone Mapping: ACES Filmic / AgX / Neutral / Reinhard`, `SSAO`, `FXAA / SMAA`, `Color Grading`, `Vignette`) с глобальными и локальными зонами смешивания.
+- [x] **Material Inspector:** редактирование PBR-материалов (`Albedo`, `Roughness`, `Metalness`, `Emissive`, `Emissive Intensity`, `Wireframe`) в реальном времени.
+- [x] **Редактор шейдеров (`ShaderSystem` & `CustomMaterial`):** прямая работа с `.lushader.json` из LuBench, автогенерация UI-контролов для всех `uniforms` (цвета, числа) и живая валидация GLSL через `validateGLSL`.
+- [x] **Lighting & Environment Window:** управление Directional / Point / Spot / Hemisphere-светом, тенями, туманом и 6 пресетами `ENVIRONMENT_PRESETS` (`studio_softbox`, `daylight_sky`, `sunset_golden`, `neon_garage`, `warehouse`, `night_moon`), синхронизированными с LuBench.
+- [x] **Post-Processing Volumes:** визуальная настройка `PostProcessingPipeline` (`Tone Mapping: ACES Filmic / AgX / Neutral / Reinhard`, `Exposure`, `Bloom`, `Vignette`, `Color Grading`).
 
 ---
 

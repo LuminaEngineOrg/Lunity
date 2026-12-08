@@ -2,8 +2,24 @@
 
 **Lunity** — кроссплатформенная десктопная IDE для разработки 3D-игр (аналог **Unity**), работающая на движке **[LuminaEngine](https://github.com/LuminaEngineOrg/LuminaEngine)** с нативной поддержкой ассетов, префабов, шейдеров и **Live Link** из **[LuBench](https://github.com/LuminaEngineOrg/LuBench)**.
 
-> Статус проекта: **Инициализация и проектирование (`v0.1` в разработке)**  
+> Статус проекта: **Активная разработка — реализованы Этапы 0–9 (`v0.1` → `v0.10`)**  
 > Полный план развития от `v0.1` до `v0.21` (20 этапов) — в **[ROADMAP.md](ROADMAP.md)**.
+
+### Быстрый старт
+
+```bash
+npm install
+
+# Запуск в браузере (порт 1430 — не конфликтует с LuBench на 1420)
+npm run dev
+
+# Запуск нативного десктопного приложения Tauri v2
+npm run tauri dev
+
+# Прогон unit-тестов (Vitest) и production-сборки
+npm test
+npm run build
+```
 
 ---
 

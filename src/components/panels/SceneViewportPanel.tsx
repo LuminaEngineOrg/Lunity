@@ -18,6 +18,7 @@ import {
   RotateCw,
   Scaling,
 } from 'lucide-react';
+import { getThreeToneMapping } from '../../core/graphicsSettings';
 import type { SceneNodeData } from '../../core/types';
 import {
   computeFocusDistance,
@@ -361,6 +362,7 @@ export const SceneViewportPanel: React.FC = () => {
   const selectedNodeIds = useEditorStore((s) => s.selectedNodeIds);
   const viewport = useEditorStore((s) => s.viewport);
   const physicsSettings = useEditorStore((s) => s.physicsSettings);
+  const lightingState = useEditorStore((s) => s.lightingState);
   const theme = useEditorStore((s) => s.settings.theme);
 
   const selectNode = useEditorStore((s) => s.selectNode);
@@ -915,8 +917,19 @@ export const SceneViewportPanel: React.FC = () => {
     const st = engineRef.current;
     if (!st) return;
 
-    // Update background for dark / light theme
-    st.luminaScene.setBackground(theme === 'dark' ? '#161b26' : '#dce3ef');
+    // Update background, fog, tone mapping, and exposure from Lighting & Post-FX stack
+    st.luminaScene.setBackground(theme === 'light' ? '#dce3ef' : lightingState.bgColor);
+    st.luminaScene.setFog(
+      lightingState.fogEnabled
+        ? new THREE.Fog(lightingState.fogColor, lightingState.fogNear, lightingState.fogFar)
+        : null
+    );
+    st.luminaRenderer.renderer.toneMapping = getThreeToneMapping(
+      lightingState.postProcessing.toneMapping
+    );
+    st.luminaRenderer.renderer.toneMappingExposure = lightingState.postProcessing.enabled
+      ? lightingState.postProcessing.exposure
+      : 1.0;
     st.gridMesh.visible = viewport.showGrid;
 
     // Clear previous content & gizmos
@@ -1082,6 +1095,7 @@ export const SceneViewportPanel: React.FC = () => {
     physicsSettings.debugShowColliders,
     physicsSettings.debugShowJoints,
     physicsSettings.debugShowBroadphase,
+    lightingState,
     theme,
   ]);
 

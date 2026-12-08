@@ -17,6 +17,7 @@ import {
   getComponentSchema,
   searchComponentSchemas,
 } from '../../core/componentRegistry';
+import { checkGlslShaderCode } from '../../core/graphicsSettings';
 import { computeAutoFitColliderProps } from '../../core/physicsSettings';
 import { computePrefabOverrides } from '../../core/prefabSystem';
 import { roundEditorValue } from '../../core/viewportMath';
@@ -441,15 +442,77 @@ export const InspectorPanel: React.FC = () => {
             </div>
           )}
           {primary.shader && (
-            <div className="prop-row">
-              <span>GLSL Shader: <strong>{primary.shader.name}</strong></span>
-              <button
-                className="icon-btn"
-                onClick={() => updateNodePatch(primary.id, { shader: undefined }, 'Remove Shader')}
-              >
-                Reset
-              </button>
-            </div>
+            <>
+              <div className="prop-row">
+                <span>GLSL Shader: <strong>{primary.shader.name}</strong></span>
+                <button
+                  className="icon-btn"
+                  onClick={() => updateNodePatch(primary.id, { shader: undefined }, 'Remove Shader')}
+                >
+                  Reset
+                </button>
+              </div>
+              {Object.entries(primary.shader.uniforms ?? {}).map(([uKey, uVal]) => {
+                if (typeof uVal === 'string' && /^#[0-9a-f]{3,6}$/i.test(uVal)) {
+                  return (
+                    <div className="prop-row" key={uKey}>
+                      <code>{uKey}</code>
+                      <input
+                        type="color"
+                        value={uVal}
+                        onChange={(e) =>
+                          updateNodePatch(primary.id, {
+                            shader: {
+                              ...primary.shader!,
+                              uniforms: { ...primary.shader!.uniforms, [uKey]: e.target.value },
+                            },
+                          })
+                        }
+                      />
+                    </div>
+                  );
+                }
+                if (typeof uVal === 'number') {
+                  return (
+                    <div className="prop-row" key={uKey}>
+                      <code>{uKey}</code>
+                      <input
+                        type="number"
+                        step={0.1}
+                        className="field-input"
+                        style={{ width: 82 }}
+                        value={uVal}
+                        onChange={(e) =>
+                          updateNodePatch(primary.id, {
+                            shader: {
+                              ...primary.shader!,
+                              uniforms: {
+                                ...primary.shader!.uniforms,
+                                [uKey]: Number(e.target.value) || 0,
+                              },
+                            },
+                          })
+                        }
+                      />
+                    </div>
+                  );
+                }
+                return null;
+              })}
+              {(() => {
+                const glslCheck = checkGlslShaderCode(
+                  primary.shader.vertexShader,
+                  primary.shader.fragmentShader
+                );
+                return (
+                  <div style={{ fontSize: 10, marginTop: 4, color: glslCheck.valid ? 'var(--accent-green)' : 'var(--accent-danger)' }}>
+                    {glslCheck.valid
+                      ? '✓ GLSL validated via LuminaEngine'
+                      : `✗ GLSL Error: ${glslCheck.errors[0] ?? 'Invalid shader'}`}
+                  </div>
+                );
+              })()}
+            </>
           )}
         </div>
       )}

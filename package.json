@@ -1,6 +1,6 @@
 {
   "name": "lunity",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Cross-platform 3D game development IDE (Unity alternative) powered by LuminaEngine with native LuBench asset pipeline and Live Link.",
   "private": true,
   "type": "module",

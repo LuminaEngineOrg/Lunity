@@ -34,6 +34,13 @@ import {
   type LunityPrefabFile,
 } from '../core/prefabSystem';
 import {
+  applyEnvironmentPresetToState,
+  createDefaultLightingState,
+  type LightingEnvironmentState,
+  type LuminaEnvPresetId,
+  type PostProcessingSettings,
+} from '../core/graphicsSettings';
+import {
   createDefaultPhysicsSettings,
   toggleCollisionPair,
   type PhysicsProjectSettings,
@@ -214,6 +221,10 @@ interface EditorState {
   physicsSettings: PhysicsProjectSettings;
   physicsModalOpen: boolean;
 
+  // Stage 9 — Lighting, Environment & Post-Processing
+  lightingState: LightingEnvironmentState;
+  lightingModalOpen: boolean;
+
   // Undo / Redo
   history: HistorySnapshot;
 
@@ -373,6 +384,12 @@ interface EditorState {
   updatePhysicsSettings: (patch: Partial<PhysicsProjectSettings>) => void;
   togglePhysicsLayerCollision: (layerA: number, layerB: number) => void;
 
+  // Actions — Stage 9 Lighting & Post-Processing
+  setLightingModalOpen: (open: boolean) => void;
+  applyLightingPreset: (presetId: LuminaEnvPresetId) => void;
+  updateLightingState: (patch: Partial<LightingEnvironmentState>) => void;
+  updatePostProcessing: (patch: Partial<PostProcessingSettings>) => void;
+
   // Actions — Undo / Redo & Console
   undo: () => void;
   redo: () => void;
@@ -469,13 +486,16 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   physicsSettings: createDefaultPhysicsSettings(),
   physicsModalOpen: false,
 
+  lightingState: createDefaultLightingState(),
+  lightingModalOpen: false,
+
   history: commandHistory.getSnapshot(),
 
   logs: [
     {
       id: 'boot-1',
       level: 'info',
-      message: `Lunity v0.9.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} · Physics 2.0 & Joint Rig ready`,
+      message: `Lunity v0.10.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} · Lighting, Shaders & Post-Processing ready`,
       source: 'Lunity.Core',
       timestamp: Date.now(),
       count: 1,
@@ -1785,6 +1805,58 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       physicsSettings: {
         ...s.physicsSettings,
         collisionMatrix: toggleCollisionPair(s.physicsSettings.collisionMatrix, layerA, layerB),
+      },
+    })),
+
+  setLightingModalOpen: (open) => set({ lightingModalOpen: open }),
+
+  applyLightingPreset: (presetId) => {
+    const next = applyEnvironmentPresetToState(get().lightingState, presetId);
+    set((s) => ({
+      lightingState: next,
+      scene: {
+        ...s.scene,
+        environment: {
+          ...s.scene.environment,
+          ambientColor: next.ambientColor,
+          ambientIntensity: next.ambientIntensity,
+          fogEnabled: next.fogEnabled,
+          fogColor: next.fogColor,
+          fogNear: next.fogNear,
+          fogFar: next.fogFar,
+        },
+      },
+      sceneDirty: true,
+    }));
+    get().log('info', `Applied LuminaEngine environment preset "${presetId}"`, 'Lunity.Lighting');
+  },
+
+  updateLightingState: (patch) =>
+    set((s) => {
+      const next = { ...s.lightingState, ...patch };
+      return {
+        lightingState: next,
+        scene: {
+          ...s.scene,
+          environment: {
+            ...s.scene.environment,
+            ambientColor: next.ambientColor,
+            ambientIntensity: next.ambientIntensity,
+            fogEnabled: next.fogEnabled,
+            fogColor: next.fogColor,
+            fogNear: next.fogNear,
+            fogFar: next.fogFar,
+          },
+        },
+        sceneDirty: true,
+      };
+    }),
+
+  updatePostProcessing: (patch) =>
+    set((s) => ({
+      lightingState: {
+        ...s.lightingState,
+        postProcessing: { ...s.lightingState.postProcessing, ...patch },
       },
     })),
 
