@@ -4,10 +4,14 @@ import {
   FolderOpen,
   LayoutGrid,
   Moon,
+  Pause,
+  Play,
   PlugZap,
   Redo2,
   Save,
   Settings,
+  SkipForward,
+  Square,
   Sun,
   Undo2,
 } from 'lucide-react';
@@ -29,9 +33,16 @@ export const MenuBar: React.FC = () => {
   const sceneDirty = useEditorStore((s) => s.sceneDirty);
   const layoutPreset = useEditorStore((s) => s.layoutPreset);
   const liveLinkStatus = useEditorStore((s) => s.liveLinkStatus);
+  const playState = useEditorStore((s) => s.playState);
+  const keepPlayModeChanges = useEditorStore((s) => s.keepPlayModeChanges);
 
   const setTheme = useEditorStore((s) => s.setTheme);
   const setLiveLinkModalOpen = useEditorStore((s) => s.setLiveLinkModalOpen);
+  const startPlayMode = useEditorStore((s) => s.startPlayMode);
+  const stopPlayMode = useEditorStore((s) => s.stopPlayMode);
+  const togglePausePlayMode = useEditorStore((s) => s.togglePausePlayMode);
+  const stepPlayMode = useEditorStore((s) => s.stepPlayMode);
+  const setKeepPlayModeChanges = useEditorStore((s) => s.setKeepPlayModeChanges);
   const setLanguage = useEditorStore((s) => s.setLanguage);
   const setSettingsOpen = useEditorStore((s) => s.setSettingsOpen);
   const setHubOpen = useEditorStore((s) => s.setHubOpen);
@@ -320,7 +331,7 @@ export const MenuBar: React.FC = () => {
   };
 
   return (
-    <header className="menubar" ref={barRef}>
+    <header className={`menubar ${playState !== 'edit' ? 'playmode-tint' : ''}`} ref={barRef}>
       <div className="menubar-left">
         <button
           className="brand-pill"
@@ -329,7 +340,7 @@ export const MenuBar: React.FC = () => {
         >
           <Box size={14} />
           <span>Lunity</span>
-          <span className="brand-version">v0.5</span>
+          <span className="brand-version">v0.6</span>
         </button>
 
         {menuDefs.map((m) => (
@@ -351,6 +362,38 @@ export const MenuBar: React.FC = () => {
       </div>
 
       <div className="menubar-center">
+        <div className="play-controls-pill">
+          {playState === 'edit' ? (
+            <button className="icon-btn primary" onClick={startPlayMode} title="Play (Ctrl+P)">
+              <Play size={12} />
+            </button>
+          ) : (
+            <button className="icon-btn primary" onClick={stopPlayMode} title="Stop Play Mode (Ctrl+P)">
+              <Square size={11} />
+            </button>
+          )}
+          <button
+            className={`icon-btn ${playState === 'paused' ? 'primary' : ''}`}
+            disabled={playState === 'edit'}
+            onClick={togglePausePlayMode}
+            title="Pause / Resume"
+          >
+            <Pause size={12} />
+          </button>
+          <button className="icon-btn" onClick={stepPlayMode} title="Step 1 FixedUpdate Frame">
+            <SkipForward size={12} />
+          </button>
+          {playState !== 'edit' && (
+            <button
+              className={`icon-btn ${keepPlayModeChanges ? 'primary' : ''}`}
+              onClick={() => setKeepPlayModeChanges(!keepPlayModeChanges)}
+              title="Keep edits made during Play Mode after stopping"
+            >
+              <span>Keep Edits</span>
+            </button>
+          )}
+        </div>
+
         <button
           className="icon-btn"
           disabled={!history.canUndo}

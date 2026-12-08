@@ -1157,3 +1157,88 @@ body,
   border-top: 1px solid var(--border);
   flex-shrink: 0;
 }
+
+/* Stage 5 — Play Mode, Game View & Console */
+.menubar.playmode-tint {
+  background: linear-gradient(90deg, rgba(37, 99, 235, 0.24), rgba(61, 220, 151, 0.2));
+  border-bottom-color: var(--accent);
+}
+
+.play-controls-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 4px;
+  border-radius: 6px;
+  background: var(--bg-root);
+  border: 1px solid var(--border);
+  margin-right: 6px;
+}
+
+.game-stage-bg {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #090b10;
+  overflow: hidden;
+  padding: 6px;
+}
+
+.game-aspect-frame {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: #141923;
+  box-shadow: var(--shadow-float);
+}
+
+.game-play-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(13, 16, 22, 0.84);
+  border: 1px solid var(--accent-green);
+  color: var(--accent-green);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  z-index: 12;
+}
+
+.game-stats-overlay {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: rgba(13, 16, 22, 0.84);
+  border: 1px solid var(--border-strong);
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1.55;
+  z-index: 12;
+  pointer-events: none;
+}
+
+.console-row.selected-log {
+  background: var(--accent-soft);
+}
+
+.console-detail-pane {
+  padding: 8px 10px;
+  background: var(--bg-code);
+  border-top: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  max-height: 110px;
+  overflow: auto;
+  flex-shrink: 0;
+}

@@ -22,6 +22,23 @@ export const App: React.FC = () => {
   const createSceneNode = useEditorStore((s) => s.createSceneNode);
   const duplicateSelectedNodes = useEditorStore((s) => s.duplicateSelectedNodes);
   const deleteSelectedNodes = useEditorStore((s) => s.deleteSelectedNodes);
+  const startPlayMode = useEditorStore((s) => s.startPlayMode);
+  const stopPlayMode = useEditorStore((s) => s.stopPlayMode);
+
+  useEffect(() => {
+    const onErr = (ev: ErrorEvent) => {
+      useEditorStore.getState().log('error', ev.message || 'Unhandled runtime error', 'Runtime.Error');
+    };
+    const onRej = (ev: PromiseRejectionEvent) => {
+      useEditorStore.getState().log('error', String(ev.reason), 'Runtime.Promise');
+    };
+    window.addEventListener('error', onErr);
+    window.addEventListener('unhandledrejection', onRej);
+    return () => {
+      window.removeEventListener('error', onErr);
+      window.removeEventListener('unhandledrejection', onRej);
+    };
+  }, []);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -83,6 +100,13 @@ export const App: React.FC = () => {
         return;
       }
 
+      if (ctrl && e.key.toLowerCase() === 'p') {
+        e.preventDefault();
+        if (useEditorStore.getState().playState === 'edit') startPlayMode();
+        else stopPlayMode();
+        return;
+      }
+
       if (ctrl && e.key.toLowerCase() === 'd' && !inInput) {
         e.preventDefault();
         duplicateSelectedNodes();
@@ -119,6 +143,8 @@ export const App: React.FC = () => {
     createSceneNode,
     duplicateSelectedNodes,
     deleteSelectedNodes,
+    startPlayMode,
+    stopPlayMode,
   ]);
 
   return (

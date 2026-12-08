@@ -17,6 +17,7 @@ import {
   type LiveLinkPayload,
   type LiveLinkStatus,
 } from '../core/liveLinkManager';
+import type { AspectPresetId, PlayState } from '../core/playModeRuntime';
 import {
   classifyAssetKind,
   createAssetMeta,
@@ -157,6 +158,24 @@ interface EditorState {
   liveLinkModalOpen: boolean;
   liveLinkHistory: LiveLinkHistoryEntry[];
 
+  // Stage 5 — Play Mode, Game View & Console
+  playState: PlayState;
+  timeScale: number;
+  playStepToken: number;
+  playModeSnapshot: LunitySceneDocument | null;
+  keepPlayModeChanges: boolean;
+  gameView: {
+    aspectPreset: AspectPresetId;
+    maximizeOnPlay: boolean;
+    muteAudio: boolean;
+    showStats: boolean;
+  };
+  consolePrefs: {
+    collapse: boolean;
+    clearOnPlay: boolean;
+    errorPause: boolean;
+  };
+
   // Undo / Redo
   history: HistorySnapshot;
 
@@ -281,6 +300,16 @@ interface EditorState {
   revertLiveLinkEntry: (entryId: string) => void;
   bakeLiveLinkToDisk: (entryId: string) => Promise<void>;
 
+  // Actions — Play Mode, Game View & Console
+  startPlayMode: () => void;
+  stopPlayMode: () => void;
+  togglePausePlayMode: () => void;
+  stepPlayMode: () => void;
+  setTimeScale: (scale: number) => void;
+  setKeepPlayModeChanges: (keep: boolean) => void;
+  setGameViewPatch: (patch: Partial<EditorState['gameView']>) => void;
+  setConsolePrefs: (patch: Partial<EditorState['consolePrefs']>) => void;
+
   // Actions — Undo / Redo & Console
   undo: () => void;
   redo: () => void;
@@ -350,13 +379,30 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   liveLinkModalOpen: false,
   liveLinkHistory: [],
 
+  playState: 'edit',
+  timeScale: 1.0,
+  playStepToken: 0,
+  playModeSnapshot: null,
+  keepPlayModeChanges: false,
+  gameView: {
+    aspectPreset: 'free',
+    maximizeOnPlay: false,
+    muteAudio: false,
+    showStats: true,
+  },
+  consolePrefs: {
+    collapse: true,
+    clearOnPlay: false,
+    errorPause: true,
+  },
+
   history: commandHistory.getSnapshot(),
 
   logs: [
     {
       id: 'boot-1',
       level: 'info',
-      message: `Lunity v0.5.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} · LuBench Live Link ready`,
+      message: `Lunity v0.6.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} · Play Mode & Game View ready`,
       source: 'Lunity.Core',
       timestamp: Date.now(),
       count: 1,
@@ -1248,6 +1294,68 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     get().log('info', `Baked Live Link asset to disk: ${relPath}`, 'Lunity.LiveLink');
   },
 
+  startPlayMode: () => {
+    if (get().playState !== 'edit') return;
+    if (get().consolePrefs.clearOnPlay) {
+      set({ logs: [] });
+    }
+    const snapshot = JSON.parse(JSON.stringify(get().scene)) as LunitySceneDocument;
+    const tree = openOrFocusTab(get().dockTree, 'game');
+    set({
+      playState: 'playing',
+      playModeSnapshot: snapshot,
+      keepPlayModeChanges: false,
+      dockTree: tree,
+      focusedPanel: 'game',
+      maximizedPanel: get().gameView.maximizeOnPlay ? 'game' : get().maximizedPanel,
+    });
+    get().log('info', 'Entered Play Mode (scene snapshot saved for automatic rollback)', 'Lunity.Runtime');
+  },
+
+  stopPlayMode: () => {
+    if (get().playState === 'edit') return;
+    const snapshot = get().playModeSnapshot;
+    const keep = get().keepPlayModeChanges;
+    set((s) => ({
+      playState: 'edit',
+      playModeSnapshot: null,
+      keepPlayModeChanges: false,
+      scene: !keep && snapshot ? snapshot : s.scene,
+      maximizedPanel: s.maximizedPanel === 'game' ? null : s.maximizedPanel,
+    }));
+    get().log(
+      'info',
+      keep
+        ? 'Stopped Play Mode (kept Play Mode edits)'
+        : 'Stopped Play Mode (scene restored from pre-play snapshot)',
+      'Lunity.Runtime'
+    );
+  },
+
+  togglePausePlayMode: () => {
+    const cur = get().playState;
+    if (cur === 'playing') {
+      set({ playState: 'paused' });
+      get().log('info', 'Play Mode paused', 'Lunity.Runtime');
+    } else if (cur === 'paused') {
+      set({ playState: 'playing' });
+      get().log('info', 'Play Mode resumed', 'Lunity.Runtime');
+    }
+  },
+
+  stepPlayMode: () => {
+    if (get().playState === 'edit') {
+      get().startPlayMode();
+      set({ playState: 'paused' });
+    }
+    set((s) => ({ playState: 'paused', playStepToken: s.playStepToken + 1 }));
+  },
+
+  setTimeScale: (scale) => set({ timeScale: Math.max(0.05, Math.min(5, scale)) }),
+  setKeepPlayModeChanges: (keep) => set({ keepPlayModeChanges: keep }),
+  setGameViewPatch: (patch) => set((s) => ({ gameView: { ...s.gameView, ...patch } })),
+  setConsolePrefs: (patch) => set((s) => ({ consolePrefs: { ...s.consolePrefs, ...patch } })),
+
   addComponentToSelected: (componentType) => {
     const selectedId = get().selectedNodeIds[0];
     if (!selectedId) {
@@ -1528,6 +1636,9 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   },
 
   log: (level, message, source = 'Lunity') => {
+    if (level === 'error' && get().playState === 'playing' && get().consolePrefs.errorPause) {
+      set({ playState: 'paused' });
+    }
     set((s) => {
       const last = s.logs[s.logs.length - 1];
       if (last && last.level === level && last.message === message && last.source === source) {

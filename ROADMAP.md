@@ -16,7 +16,7 @@
 | **2** | `v0.3` | Hierarchy, Inspector и Component System | ✅ Выполнено |
 | **3** | `v0.4` | Project Browser, Asset Pipeline и прямая интеграция с LuBench | ✅ Выполнено |
 | **4** | `v0.5` | LuBench Live Link и горячая синхронизация ассетов | ✅ Выполнено |
-| **5** | `v0.6` | Play Mode, Game View и Console | ⬜ Запланировано |
+| **5** | `v0.6` | Play Mode, Game View и Console | ✅ Выполнено |
 | **6** | `v0.7` | Система префабов (Prefabs, Variants & Overrides) | ⬜ Запланировано |
 | **7** | `v0.8` | Встроенный Script Editor (JS / TS) и Hot-Reload | ⬜ Запланировано |
 | **8** | `v0.9` | Физика, коллайдеры и Joint Rig Editor | ⬜ Запланировано |
@@ -89,14 +89,14 @@
 
 ---
 
-## Этап 5 — Play Mode, Game View и Console (`v0.6`)
+## Этап 5 — Play Mode, Game View и Console (`v0.6` — выполнено)
 
 Мгновенный запуск, тестирование и отладка игры прямо внутри IDE.
 
-- [ ] **Панель Play / Pause / Step:** запуск изолированного цикла `LuminaEngine` (`Engine` + `TimeManager` с регулировкой `timeScale` и пошаговым `fixedUpdate`), подсветка интерфейса в режиме Play.
-- [ ] **Снимок и откат сцены:** автоматическое сохранение снапшота сцены перед Play и чистый откат после Stop + опция *Copy Component Changes* для переноса удачных правок из Play Mode обратно в Edit Mode.
-- [ ] **Окно Game View:** рендер с активной `CameraComponent`, выбор соотношения сторон и разрешений (`16:9`, `21:9`, `1920×1080`, `Mobile Portrait/Landscape`, `Free Aspect`), `Maximize on Play`, `Mute Audio`, оверлей статистики (`FPS`, `Frame Time`, `Draw Calls`, `Triangles`, `VRAM`).
-- [ ] **Окно Console:** перехват `log / warn / error` и необработанных исключений рантайма, группировка одинаковых сообщений (*Collapse*), фильтры, стек-трейс с кликабельным переходом к строке кода, `Error Pause` и `Clear on Play`.
+- [x] **Панель Play / Pause / Step:** запуск изолированного цикла `LuminaEngine` (`Engine` + `TimeManager` с регулировкой `timeScale` и пошаговым `fixedUpdate`), подсветка интерфейса в режиме Play.
+- [x] **Снимок и откат сцены:** автоматическое сохранение снапшота сцены перед Play и чистый откат после Stop + опция *Copy Component Changes* для переноса удачных правок из Play Mode обратно в Edit Mode.
+- [x] **Окно Game View:** рендер с активной `CameraComponent`, выбор соотношения сторон и разрешений (`16:9`, `21:9`, `1920×1080`, `Mobile Portrait/Landscape`, `Free Aspect`), `Maximize on Play`, `Mute Audio`, оверлей статистики (`FPS`, `Frame Time`, `Draw Calls`, `Triangles`, `VRAM`).
+- [x] **Окно Console:** перехват `log / warn / error` и необработанных исключений рантайма, группировка одинаковых сообщений (*Collapse*), фильтры, стек-трейс с кликабельным переходом к строке кода, `Error Pause` и `Clear on Play`.
 
 ---
 
