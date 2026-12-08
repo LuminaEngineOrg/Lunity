@@ -120,6 +120,9 @@ export function mountLuminaRuntime(
 
   const engine = new LuminaEngine(headless ? null : canvas, {
     headless,
+    input: {
+      enablePointerLock: false,
+    },
     renderer: headless
       ? undefined
       : {

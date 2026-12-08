@@ -69,10 +69,21 @@ export const GameViewPanel: React.FC = () => {
   const timeScaleRef = useRef(timeScale);
   timeScaleRef.current = timeScale;
 
-  // Reset live runtime HUD when returning to Edit mode
+  // Reset live runtime HUD when returning to Edit mode; blur toolbar buttons when entering Play mode
   useEffect(() => {
     if (playState === 'edit') {
       setRuntimeHud({});
+      try {
+        if (document.pointerLockElement) document.exitPointerLock();
+      } catch {
+        // Ignore
+      }
+    } else if (playState === 'playing') {
+      const active = document.activeElement as HTMLElement | null;
+      if (active && active !== canvasRef.current) {
+        active.blur?.();
+      }
+      canvasRef.current?.focus?.();
     }
   }, [playState]);
 
@@ -273,7 +284,18 @@ export const GameViewPanel: React.FC = () => {
               : { width: '100%', height: '100%' }
           }
         >
-          <canvas ref={canvasRef} className="scene-canvas" tabIndex={0} />
+          <canvas
+            ref={canvasRef}
+            className="scene-canvas"
+            tabIndex={0}
+            onMouseDown={() => {
+              if (playStateRef.current === 'playing') {
+                const active = document.activeElement as HTMLElement | null;
+                if (active && active !== canvasRef.current) active.blur?.();
+                canvasRef.current?.focus?.();
+              }
+            }}
+          />
 
           {/* Live Runtime Gameplay HUD (FPS Crosshair, HP, Ammo, Wave, Damage Vignette) */}
           {playState !== 'edit' && runtimeHud.active && (

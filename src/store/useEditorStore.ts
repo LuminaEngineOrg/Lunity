@@ -625,7 +625,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     {
       id: 'boot-1',
       level: 'info',
-      message: `Lunity v0.21.0 Release Candidate initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} · Full v0.1–v0.21 Roadmap Ready`,
+      message: `Lunity v0.22.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} · Press Ctrl+Alt to exit Play Mode`,
       source: 'Lunity.Core',
       timestamp: Date.now(),
       count: 1,

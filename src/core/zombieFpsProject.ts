@@ -106,6 +106,8 @@ export class ZombieFpsPlayer extends Component {
 
     this._onKeyDown = (e) => {
       if (!rt.isPlaying()) return;
+      if (e.ctrlKey && e.altKey) return;
+      if (e.code === 'Space') e.preventDefault();
       this._keys[e.code] = true;
       if (e.code === 'KeyR') this._startReload();
       if (e.code === 'Space' && this._grounded) {
@@ -328,7 +330,7 @@ export class ZombieFpsPlayer extends Component {
       damageFlash: this._damageFlash,
       toast: this._toastTimer > 0 ? this._toast : '',
       gameOver: this._dead,
-      hint: 'Click Game View · WASD Move · Shift Sprint · LMB Shoot · R Reload',
+      hint: 'Click Game View · WASD Move · Shift Sprint · Space Jump · LMB Shoot · R Reload · Ctrl+Alt Exit',
     });
   }
 

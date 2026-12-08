@@ -825,6 +825,9 @@ export const SceneViewportPanel: React.FC = () => {
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (useEditorStore.getState().playState !== 'edit' || Boolean(document.pointerLockElement)) {
+        return;
+      }
       const target = e.target as HTMLElement | null;
       const inInput =
         target &&

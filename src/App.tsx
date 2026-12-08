@@ -70,6 +70,36 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      const currentPlayState = useEditorStore.getState().playState;
+      const ctrl = e.ctrlKey || e.metaKey;
+
+      // While playing (or when game has captured cursor), ignore ALL editor UI shortcuts.
+      // Only Ctrl+Alt releases capture and exits Play Mode.
+      if (currentPlayState !== 'edit' || Boolean(document.pointerLockElement)) {
+        if (ctrl && e.altKey) {
+          e.preventDefault();
+          e.stopPropagation();
+          try {
+            if (document.pointerLockElement) document.exitPointerLock();
+          } catch {
+            // Ignore pointer lock release errors
+          }
+          if (currentPlayState !== 'edit') {
+            stopPlayMode();
+          }
+          return;
+        }
+        // Prevent Space/Enter from triggering focused editor toolbar buttons while playing
+        if (e.code === 'Space' || e.code === 'Enter') {
+          const active = document.activeElement as HTMLElement | null;
+          if (active && active.tagName === 'BUTTON') {
+            active.blur();
+            e.preventDefault();
+          }
+        }
+        return;
+      }
+
       const target = e.target as HTMLElement | null;
       const inInput =
         target &&
@@ -77,8 +107,6 @@ export const App: React.FC = () => {
           target.tagName === 'TEXTAREA' ||
           target.tagName === 'SELECT' ||
           target.isContentEditable);
-
-      const ctrl = e.ctrlKey || e.metaKey;
 
       if (ctrl && e.key.toLowerCase() === 'z') {
         if (inInput) return;

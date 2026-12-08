@@ -412,7 +412,7 @@ export const MenuBar: React.FC = () => {
         >
           <Box size={14} />
           <span>Lunity</span>
-          <span className="brand-version">v0.21</span>
+          <span className="brand-version">v0.22</span>
         </button>
 
         {menuDefs.map((m) => (
@@ -440,7 +440,7 @@ export const MenuBar: React.FC = () => {
               <Play size={12} />
             </button>
           ) : (
-            <button className="icon-btn primary" onClick={stopPlayMode} title="Stop Play Mode (Ctrl+P)">
+            <button className="icon-btn primary" onClick={stopPlayMode} title="Stop Play Mode (Ctrl+Alt)">
               <Square size={11} />
             </button>
           )}
@@ -547,7 +547,7 @@ export const MenuBar: React.FC = () => {
         <button
           className="icon-btn"
           onClick={() => setHelpModalOpen(true)}
-          title="Demo Games, Onboarding & Shortcuts"
+          title="Keyboard & Viewport Shortcuts"
         >
           <BookOpen size={13} />
         </button>

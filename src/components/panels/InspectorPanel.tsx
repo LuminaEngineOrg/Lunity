@@ -507,8 +507,8 @@ export const InspectorPanel: React.FC = () => {
                 return (
                   <div style={{ fontSize: 10, marginTop: 4, color: glslCheck.valid ? 'var(--accent-green)' : 'var(--accent-danger)' }}>
                     {glslCheck.valid
-                      ? '✓ GLSL validated via LuminaEngine'
-                      : `✗ GLSL Error: ${glslCheck.errors[0] ?? 'Invalid shader'}`}
+                      ? 'GLSL validated via LuminaEngine'
+                      : `GLSL Error: ${glslCheck.errors[0] ?? 'Invalid shader'}`}
                   </div>
                 );
               })()}
