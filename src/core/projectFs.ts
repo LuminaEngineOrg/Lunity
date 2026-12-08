@@ -10,7 +10,7 @@ import type {
   ProjectTemplateId,
 } from './types';
 
-export const LUNITY_VERSION = '0.17.0';
+export const LUNITY_VERSION = '0.18.0';
 const VIRTUAL_STORAGE_PREFIX = 'lunity.vfs.v1.';
 
 export function isTauriRuntime(): boolean {

@@ -272,6 +272,9 @@ interface EditorState {
   // Stage 16 — AI NavMesh & Visual Scripting
   aiModalOpen: boolean;
 
+  // Stage 17 — Performance Profiler & Multi-Scene
+  profilerModalOpen: boolean;
+
   // Undo / Redo
   history: HistorySnapshot;
 
@@ -469,6 +472,11 @@ interface EditorState {
   // Actions — Stage 16 AI & Visual Scripting
   setAiModalOpen: (open: boolean) => void;
 
+  // Actions — Stage 17 Profiler & Multi-Scene
+  setProfilerModalOpen: (open: boolean) => void;
+  createNewSceneFile: (sceneName: string) => Promise<void>;
+  markEnvironmentStaticBatched: () => void;
+
   // Actions — Undo / Redo & Console
   undo: () => void;
   redo: () => void;
@@ -585,6 +593,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   uiDesignerModalOpen: false,
 
   aiModalOpen: false,
+  profilerModalOpen: false,
 
   history: commandHistory.getSnapshot(),
 
@@ -592,7 +601,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     {
       id: 'boot-1',
       level: 'info',
-      message: `Lunity v0.17.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} · NavMesh AI & Event Graph ready`,
+      message: `Lunity v0.18.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} · Profiler & Render Optimizer ready`,
       source: 'Lunity.Core',
       timestamp: Date.now(),
       count: 1,
@@ -2061,6 +2070,48 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   },
 
   setAiModalOpen: (open) => set({ aiModalOpen: open }),
+
+  setProfilerModalOpen: (open) => set({ profilerModalOpen: open }),
+
+  createNewSceneFile: async (sceneName) => {
+    const root = get().projectRootPath;
+    if (!root) return;
+    const clean = sceneName.trim().replace(/[^a-zA-Z0-9_-]+/g, '_') || 'NewScene';
+    const relPath = `Scenes/${clean}.luscene`;
+    const newSceneDoc = buildTemplateScene('empty-3d', clean);
+    await ProjectFS.writeFile(
+      root,
+      relPath,
+      JSON.stringify(exportToLuminaSceneFile(newSceneDoc), null, 2)
+    );
+    const entries = await ProjectFS.readTree(root);
+    set({
+      projectEntries: entries,
+      activeScenePath: relPath,
+      scene: newSceneDoc,
+      sceneDirty: false,
+      selectedNodeIds: newSceneDoc.nodes[0] ? [newSceneDoc.nodes[0].id] : [],
+    });
+    get().log('info', `Created & opened scene "${relPath}"`, 'Lunity.SceneManager');
+  },
+
+  markEnvironmentStaticBatched: () => {
+    set((s) => ({
+      scene: {
+        ...s.scene,
+        nodes: s.scene.nodes.map((n) => {
+          const isDynamic = n.components.some((c) => c.type === 'RigidBody');
+          if (isDynamic || n.camera || n.light) return n;
+          return {
+            ...n,
+            staticFlags: { ...n.staticFlags, batching: true, lod: true },
+          };
+        }),
+      },
+      sceneDirty: true,
+    }));
+    get().log('info', 'Marked all static environment meshes for InstanceBatcher', 'Lunity.Optimizer');
+  },
 
   addComponentToSelected: (componentType) => {
     const selectedId = get().selectedNodeIds[0];

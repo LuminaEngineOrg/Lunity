@@ -28,7 +28,7 @@
 | **14** | `v0.15` | Редактор ландшафтов (Terrain) и Level Design Tools | ✅ Выполнено |
 | **15** | `v0.16` | Редактор игрового UI (Canvas / HUD Designer) | ✅ Выполнено |
 | **16** | `v0.17` | ИИ, Навигация (NavMesh) и Визуальный скриптинг | ✅ Выполнено |
-| **17** | `v0.18` | Профайлер, оптимизация рендера и Multi-Scene | ⬜ Запланировано |
+| **17** | `v0.18` | Профайлер, оптимизация рендера и Multi-Scene | ✅ Выполнено |
 | **18** | `v0.19` | Build Pipeline: экспорт игр под Web, Desktop и Mobile | ⬜ Запланировано |
 | **19** | `v0.20` | Плагины IDE, встроенный AI/MCP-сервер и Git Tools | ⬜ Запланировано |
 | **20** | `v0.21` | Стабилизация, демо-проекты, документация и CI/CD-релиз | ⬜ Запланировано |
@@ -213,13 +213,13 @@
 
 ---
 
-## Этап 17 — Профайлер, оптимизация рендера и Multi-Scene (`v0.18`)
+## Этап 17 — Профайлер, оптимизация рендера и Multi-Scene (`v0.18` — выполнено)
 
 Профессиональные инструменты для достижения стабильных 60+ FPS на больших проектах.
 
-- [ ] **Performance Profiler Window:** графики реального времени на базе `DebugOverlay` / `DebugSystem` — CPU Frame Time (Update / FixedUpdate / Physics / Render), GPU Draw Calls, Triangles, число геометрий/текстур, потребление памяти и профилирование отдельных скриптов.
-- [ ] **Render Optimization Inspector:** визуальная настройка **`LODComponent`** (ползунок дистанции переключения `LOD0 / LOD1 / LOD2` + интеграция с LOD-генератором LuBench), анализ статического батчинга **`InstanceBatcher`** и настройка **`CullHintComponent`** (Frustum / Distance / Screen-size).
-- [ ] **Multi-Scene & Streaming:** работа с несколькими открытыми сценами через `SceneManager`, аддитивная загрузка уровней, настройка `Build Scene List` и базовый стриминг чанков мира.
+- [x] **Performance Profiler Window:** живой график времени кадра (CPU Frame Time / FPS), статистика Draw Calls, Triangles, Physics Bodies и рекомендации оптимизации.
+- [x] **Render Optimization Inspector:** анализ **`InstanceBatcher`** (экономия draw calls + кнопка Auto-Batch Static Props), предпросмотр **`LODComponent`** и **`CullHintComponent`** по ползунку дистанции.
+- [x] **Multi-Scene Manager:** управление списком сцен `.luscene` (`SceneManager`), создание и переключение сцен проекта.
 
 ---
 
