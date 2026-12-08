@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { DockWorkspace } from './components/DockWorkspace';
 import { LiveLinkModal } from './components/LiveLinkModal';
 import { MenuBar } from './components/MenuBar';
+import { PhysicsSettingsModal } from './components/PhysicsSettingsModal';
 import { ProjectHub } from './components/ProjectHub';
 import { SettingsModal } from './components/SettingsModal';
 import { StatusBar } from './components/StatusBar';
@@ -155,6 +156,7 @@ export const App: React.FC = () => {
       <ProjectHub />
       <SettingsModal />
       <LiveLinkModal />
+      <PhysicsSettingsModal />
     </div>
   );
 };

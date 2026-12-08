@@ -1358,3 +1358,29 @@ body,
   font-size: 11px;
   flex-shrink: 0;
 }
+
+/* Stage 8 — Physics Layer Collision Matrix */
+.collision-matrix-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+
+.collision-matrix-table th,
+.collision-matrix-table td {
+  padding: 5px 6px;
+  border: 1px solid var(--border);
+}
+
+.collision-matrix-table th {
+  background: var(--bg-root);
+  color: var(--text-muted);
+  font-weight: 600;
+  font-size: 10px;
+}
+
+.matrix-row-label {
+  font-weight: 600;
+  color: var(--text-main);
+  white-space: nowrap;
+}

@@ -33,6 +33,11 @@ import {
   unpackPrefabSubtree,
   type LunityPrefabFile,
 } from '../core/prefabSystem';
+import {
+  createDefaultPhysicsSettings,
+  toggleCollisionPair,
+  type PhysicsProjectSettings,
+} from '../core/physicsSettings';
 import { buildTemplateScene, ProjectFS } from '../core/projectFs';
 import {
   compileUserScript,
@@ -205,6 +210,10 @@ interface EditorState {
   scriptDrafts: Record<string, string>;
   compiledScripts: Record<string, CompiledScriptRecord>;
 
+  // Stage 8 — Physics Settings, Collision Matrix & Debugger
+  physicsSettings: PhysicsProjectSettings;
+  physicsModalOpen: boolean;
+
   // Undo / Redo
   history: HistorySnapshot;
 
@@ -359,6 +368,11 @@ interface EditorState {
   createNewScript: (className: string, source: string) => Promise<void>;
   compileAllProjectScripts: () => Promise<void>;
 
+  // Actions — Stage 8 Physics & Joint Rig
+  setPhysicsModalOpen: (open: boolean) => void;
+  updatePhysicsSettings: (patch: Partial<PhysicsProjectSettings>) => void;
+  togglePhysicsLayerCollision: (layerA: number, layerB: number) => void;
+
   // Actions — Undo / Redo & Console
   undo: () => void;
   redo: () => void;
@@ -452,13 +466,16 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   scriptDrafts: {},
   compiledScripts: {},
 
+  physicsSettings: createDefaultPhysicsSettings(),
+  physicsModalOpen: false,
+
   history: commandHistory.getSnapshot(),
 
   logs: [
     {
       id: 'boot-1',
       level: 'info',
-      message: `Lunity v0.8.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} · Script IDE & Hot-Reload ready`,
+      message: `Lunity v0.9.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} · Physics 2.0 & Joint Rig ready`,
       source: 'Lunity.Core',
       timestamp: Date.now(),
       count: 1,
@@ -1757,6 +1774,19 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       compiledScripts: { ...state.compiledScripts, ...compiledMap },
     }));
   },
+
+  setPhysicsModalOpen: (open) => set({ physicsModalOpen: open }),
+
+  updatePhysicsSettings: (patch) =>
+    set((s) => ({ physicsSettings: { ...s.physicsSettings, ...patch } })),
+
+  togglePhysicsLayerCollision: (layerA, layerB) =>
+    set((s) => ({
+      physicsSettings: {
+        ...s.physicsSettings,
+        collisionMatrix: toggleCollisionPair(s.physicsSettings.collisionMatrix, layerA, layerB),
+      },
+    })),
 
   addComponentToSelected: (componentType) => {
     const selectedId = get().selectedNodeIds[0];

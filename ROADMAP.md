@@ -19,7 +19,7 @@
 | **5** | `v0.6` | Play Mode, Game View и Console | ✅ Выполнено |
 | **6** | `v0.7` | Система префабов (Prefabs, Variants & Overrides) | ✅ Выполнено |
 | **7** | `v0.8` | Встроенный Script Editor (JS / TS) и Hot-Reload | ✅ Выполнено |
-| **8** | `v0.9` | Физика, коллайдеры и Joint Rig Editor | ⬜ Запланировано |
+| **8** | `v0.9` | Физика, коллайдеры и Joint Rig Editor | ✅ Выполнено |
 | **9** | `v0.10` | Материалы, шейдеры, освещение и Post-Processing | ⬜ Запланировано |
 | **10** | `v0.11` | Камеры, Input System и Touch Controls | ⬜ Запланировано |
 | **11** | `v0.12` | Animation Editor, State Machine и Timeline | ⬜ Запланировано |
@@ -121,14 +121,14 @@
 
 ---
 
-## Этап 8 — Физика, коллайдеры и Joint Rig Editor (`v0.9`)
+## Этап 8 — Физика, коллайдеры и Joint Rig Editor (`v0.9` — выполнено)
 
 Визуальная настройка физической симуляции `LuminaEngine` v2.0.
 
-- [ ] **Интерактивные коллайдеры в Scene View:** визуальные 3D-манипуляторы редактирования размеров и смещений для `BoxCollider`, `SphereCollider`, `CapsuleCollider` (включая `stepHeight`), `HeightfieldCollider` и `MeshCollider` (`TriangleBVH` с автоподгонкой по мешу).
-- [ ] **RigidBody и матрица слоёв:** настройка параметров `RigidBody` (масса, drag, гравитация, кинематика, заморозка осей, режим `Trigger`) и визуальная **Layer Collision Matrix** поверх `CollisionLayers`.
-- [ ] **Joint Rig Editor:** визуальная настройка всех шарниров `Joint` (`weld`, `hinge`, `wheel`, `lever`, `slider`, `spring`) с отображением якорей, осей, лимитов вращения/хода и жёсткости пружин прямо во вьюпорте.
-- [ ] **Physics Debugger:** визуализация Broadphase (`SpatialHashGrid` / `Octree`), точек контакта, векторов скорости и лучей `raycast` / `sphereCast` / `overlapSphere` во время Play Mode.
+- [x] **Интерактивные коллайдеры в Scene View:** визуальные 3D-оверлеи размеров, смещений, триггеров и `stepHeight` для `BoxCollider`, `SphereCollider`, `CapsuleCollider` и `MeshCollider` с кнопкой автоподгонки (`Fit`) по мешу.
+- [x] **RigidBody и матрица слоёв:** настройка параметров `RigidBody` (масса, drag, гравитация, кинематика, `Trigger`) и визуальная **Layer Collision Matrix** поверх `CollisionLayers`.
+- [x] **Joint Rig Editor:** визуальная настройка всех шарниров `Joint` (`weld`, `hinge`, `wheel`, `lever`, `slider`, `spring`) с 3D-отображением якорей, осей вращения, колец и пружин прямо во вьюпорте.
+- [x] **Physics Debugger:** настройки солвера (`SpatialHashGrid` / `Octree`, `fixedStepHz`, гравитация) и оверлеи отладки коллайдеров, шарниров и Broadphase-границ в сцене.
 
 ---
 

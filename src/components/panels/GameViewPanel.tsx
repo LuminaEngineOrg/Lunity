@@ -39,6 +39,7 @@ export const GameViewPanel: React.FC = () => {
   const gameView = useEditorStore((s) => s.gameView);
   const activeProject = useEditorStore((s) => s.activeProject);
   const compiledScripts = useEditorStore((s) => s.compiledScripts);
+  const physicsSettings = useEditorStore((s) => s.physicsSettings);
 
   const setGameViewPatch = useEditorStore((s) => s.setGameViewPatch);
   const startPlayMode = useEditorStore((s) => s.startPlayMode);
@@ -71,7 +72,7 @@ export const GameViewPanel: React.FC = () => {
 
     const w = Math.max(host.clientWidth, 120);
     const h = Math.max(host.clientHeight, 90);
-    const gravity = activeProject?.settings.gravity ?? [0, -9.81, 0];
+    const gravity = physicsSettings.gravity ?? activeProject?.settings.gravity ?? [0, -9.81, 0];
 
     const session = mountLuminaRuntime(scene, canvas, {
       width: w,
@@ -136,7 +137,7 @@ export const GameViewPanel: React.FC = () => {
       session.dispose();
       sessionRef.current = null;
     };
-  }, [scene, activeProject, compiledScripts]);
+  }, [scene, activeProject, compiledScripts, physicsSettings]);
 
   // Execute single FixedUpdate frame when Step button is clicked
   useEffect(() => {

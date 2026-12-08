@@ -17,6 +17,7 @@ import {
   getComponentSchema,
   searchComponentSchemas,
 } from '../../core/componentRegistry';
+import { computeAutoFitColliderProps } from '../../core/physicsSettings';
 import { computePrefabOverrides } from '../../core/prefabSystem';
 import { roundEditorValue } from '../../core/viewportMath';
 import { useEditorStore } from '../../store/useEditorStore';
@@ -634,6 +635,26 @@ export const InspectorPanel: React.FC = () => {
               </label>
 
               <div style={{ display: 'flex', gap: 2 }}>
+                {(comp.type === 'BoxCollider' ||
+                  comp.type === 'SphereCollider' ||
+                  comp.type === 'CapsuleCollider') && (
+                  <button
+                    className="icon-btn"
+                    style={{ height: 19, padding: '0 5px', fontSize: 10 }}
+                    title="Auto-fit collider bounds to GameObject scale"
+                    onClick={() => {
+                      const fitted = computeAutoFitColliderProps(
+                        primary,
+                        comp.type as 'BoxCollider' | 'SphereCollider' | 'CapsuleCollider'
+                      );
+                      for (const [k, v] of Object.entries(fitted)) {
+                        updateComponentProp(primary.id, comp.id, k, v);
+                      }
+                    }}
+                  >
+                    Fit
+                  </button>
+                )}
                 <button
                   className="tree-mini-btn"
                   title="Move Up"

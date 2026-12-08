@@ -228,31 +228,119 @@ function buildLightGizmo(node: SceneNodeData): THREE.Group {
   return g;
 }
 
-function buildColliderGizmos(node: SceneNodeData): THREE.Group | null {
+function buildColliderGizmos(
+  node: SceneNodeData,
+  showColliders: boolean,
+  showJoints: boolean
+): THREE.Group | null {
   const group = new THREE.Group();
   let hasAny = false;
-  const wireMat = new THREE.LineBasicMaterial({
+  const solidMat = new THREE.LineBasicMaterial({
     color: '#3ddc97',
     transparent: true,
-    opacity: 0.72,
+    opacity: 0.78,
+  });
+  const triggerMat = new THREE.LineBasicMaterial({
+    color: '#f5b942',
+    transparent: true,
+    opacity: 0.88,
   });
 
   for (const cmp of node.components) {
     if (!cmp.enabled) continue;
-    if (cmp.type === 'BoxCollider') {
-      const edges = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.01, 1.01, 1.01));
-      group.add(new THREE.LineSegments(edges, wireMat));
+    const mat = cmp.props.isTrigger ? triggerMat : solidMat;
+    const off = Array.isArray(cmp.props.offset)
+      ? (cmp.props.offset as number[])
+      : [0, 0, 0];
+
+    if (showColliders && cmp.type === 'BoxCollider') {
+      const sz = Array.isArray(cmp.props.size) ? (cmp.props.size as number[]) : [1, 1, 1];
+      const sx = Math.max(0.05, Number(sz[0]) || 1) / Math.max(0.05, Math.abs(node.transform.scale[0]) || 1);
+      const sy = Math.max(0.05, Number(sz[1]) || 1) / Math.max(0.05, Math.abs(node.transform.scale[1]) || 1);
+      const szNorm = Math.max(0.05, Number(sz[2]) || 1) / Math.max(0.05, Math.abs(node.transform.scale[2]) || 1);
+      const edges = new THREE.EdgesGeometry(new THREE.BoxGeometry(sx * 1.02, sy * 1.02, szNorm * 1.02));
+      const wire = new THREE.LineSegments(edges, mat);
+      wire.position.set(Number(off[0]) || 0, Number(off[1]) || 0, Number(off[2]) || 0);
+      group.add(wire);
       hasAny = true;
-    } else if (cmp.type === 'SphereCollider') {
+    } else if (showColliders && cmp.type === 'SphereCollider') {
       const r = Number(cmp.props.radius ?? 0.5);
-      const edges = new THREE.EdgesGeometry(new THREE.SphereGeometry(r * 1.02, 12, 8));
-      group.add(new THREE.LineSegments(edges, wireMat));
+      const edges = new THREE.EdgesGeometry(new THREE.SphereGeometry(r * 1.03, 14, 10));
+      const wire = new THREE.LineSegments(edges, mat);
+      wire.position.set(Number(off[0]) || 0, Number(off[1]) || 0, Number(off[2]) || 0);
+      group.add(wire);
       hasAny = true;
-    } else if (cmp.type === 'CapsuleCollider') {
+    } else if (showColliders && cmp.type === 'CapsuleCollider') {
       const r = Number(cmp.props.radius ?? 0.4);
       const h = Math.max(0.2, Number(cmp.props.height ?? 1.8) - r * 2);
       const edges = new THREE.EdgesGeometry(new THREE.CapsuleGeometry(r * 1.03, h, 4, 12));
-      group.add(new THREE.LineSegments(edges, wireMat));
+      const wire = new THREE.LineSegments(edges, mat);
+      wire.position.set(Number(off[0]) || 0, Number(off[1]) || 0, Number(off[2]) || 0);
+      group.add(wire);
+      // Step-height visual ring
+      const stepH = Number(cmp.props.stepHeight ?? 0.35);
+      const ringGeo = new THREE.RingGeometry(r * 0.96, r * 1.08, 20);
+      const ring = new THREE.Mesh(
+        ringGeo,
+        new THREE.MeshBasicMaterial({ color: '#38bdf8', side: THREE.DoubleSide })
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = -((h + r * 2) / 2) + stepH;
+      group.add(ring);
+      hasAny = true;
+    } else if (showJoints && cmp.type === 'Joint') {
+      const anchor = Array.isArray(cmp.props.anchor)
+        ? (cmp.props.anchor as number[])
+        : [0, 0, 0];
+      const axis = Array.isArray(cmp.props.axis)
+        ? (cmp.props.axis as number[])
+        : [0, 1, 0];
+      const jointType = String(cmp.props.jointType ?? 'hinge');
+
+      const anchorPos = new THREE.Vector3(
+        Number(anchor[0]) || 0,
+        Number(anchor[1]) || 0,
+        Number(anchor[2]) || 0
+      );
+      const axisDir = new THREE.Vector3(
+        Number(axis[0]) || 0,
+        Number(axis[1]) || 0,
+        Number(axis[2]) || 0
+      );
+      if (axisDir.lengthSq() < 0.0001) axisDir.set(0, 1, 0);
+      axisDir.normalize();
+
+      const sphere = new THREE.Mesh(
+        new THREE.SphereGeometry(0.11, 10, 8),
+        new THREE.MeshBasicMaterial({ color: '#38bdf8' })
+      );
+      sphere.position.copy(anchorPos);
+      group.add(sphere);
+
+      const arrow = new THREE.ArrowHelper(axisDir, anchorPos, 0.95, 0xf97316, 0.2, 0.12);
+      group.add(arrow);
+
+      if (jointType === 'hinge' || jointType === 'wheel' || jointType === 'lever') {
+        const torus = new THREE.Mesh(
+          new THREE.TorusGeometry(0.36, 0.02, 8, 24),
+          new THREE.MeshBasicMaterial({ color: '#f97316' })
+        );
+        torus.position.copy(anchorPos);
+        torus.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), axisDir);
+        group.add(torus);
+      } else if (jointType === 'spring') {
+        const pts: THREE.Vector3[] = [];
+        for (let i = 0; i <= 24; i++) {
+          const t = i / 24;
+          const a = t * Math.PI * 6;
+          pts.push(new THREE.Vector3(Math.cos(a) * 0.14, t * 0.8, Math.sin(a) * 0.14).add(anchorPos));
+        }
+        const coil = new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints(pts),
+          new THREE.LineBasicMaterial({ color: '#c084fc' })
+        );
+        group.add(coil);
+      }
       hasAny = true;
     }
   }
@@ -272,6 +360,7 @@ export const SceneViewportPanel: React.FC = () => {
   const sceneDoc = useEditorStore((s) => s.scene);
   const selectedNodeIds = useEditorStore((s) => s.selectedNodeIds);
   const viewport = useEditorStore((s) => s.viewport);
+  const physicsSettings = useEditorStore((s) => s.physicsSettings);
   const theme = useEditorStore((s) => s.settings.theme);
 
   const selectNode = useEditorStore((s) => s.selectNode);
@@ -923,9 +1012,22 @@ export const SceneViewportPanel: React.FC = () => {
         if (node.light) {
           rootObj.add(buildLightGizmo(node));
         }
-        const colGizmo = buildColliderGizmos(node);
+        const colGizmo = buildColliderGizmos(
+          node,
+          physicsSettings.debugShowColliders,
+          physicsSettings.debugShowJoints
+        );
         if (colGizmo) {
           rootObj.add(colGizmo);
+        }
+        if (physicsSettings.debugShowBroadphase && node.primitive) {
+          const bpEdges = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.12, 1.12, 1.12));
+          rootObj.add(
+            new THREE.LineSegments(
+              bpEdges,
+              new THREE.LineBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.35 })
+            )
+          );
         }
       }
 
@@ -977,6 +1079,9 @@ export const SceneViewportPanel: React.FC = () => {
     viewport.showGizmos,
     viewport.tool,
     viewport.space,
+    physicsSettings.debugShowColliders,
+    physicsSettings.debugShowJoints,
+    physicsSettings.debugShowBroadphase,
     theme,
   ]);
 

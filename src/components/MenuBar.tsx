@@ -38,6 +38,7 @@ export const MenuBar: React.FC = () => {
 
   const setTheme = useEditorStore((s) => s.setTheme);
   const setLiveLinkModalOpen = useEditorStore((s) => s.setLiveLinkModalOpen);
+  const setPhysicsModalOpen = useEditorStore((s) => s.setPhysicsModalOpen);
   const startPlayMode = useEditorStore((s) => s.startPlayMode);
   const stopPlayMode = useEditorStore((s) => s.stopPlayMode);
   const togglePausePlayMode = useEditorStore((s) => s.togglePausePlayMode);
@@ -263,6 +264,19 @@ export const MenuBar: React.FC = () => {
             >
               <span>{t.actions.addCamera}</span>
             </button>
+            <div className="menu-sep" />
+            <button
+              className="menu-item"
+              onClick={() => runAndClose(() => addComponentToSelected('Joint'))}
+            >
+              <span>Physics → Joint (Hinge / Wheel / Spring)</span>
+            </button>
+            <button
+              className="menu-item"
+              onClick={() => runAndClose(() => setPhysicsModalOpen(true))}
+            >
+              <span>Physics Settings &amp; Collision Matrix...</span>
+            </button>
           </>
         );
       case 'window':
@@ -340,7 +354,7 @@ export const MenuBar: React.FC = () => {
         >
           <Box size={14} />
           <span>Lunity</span>
-          <span className="brand-version">v0.8</span>
+          <span className="brand-version">v0.9</span>
         </button>
 
         {menuDefs.map((m) => (
