@@ -105,7 +105,7 @@ export const ProjectHub: React.FC = () => {
             <div className="brand-pill" style={{ marginRight: 0 }}>
               <Box size={16} />
               <span>Lunity</span>
-              <span className="brand-version">v0.19</span>
+              <span className="brand-version">v0.20</span>
             </div>
             <div>
               <div style={{ fontWeight: 700, fontSize: 14 }}>{t.hub.title}</div>

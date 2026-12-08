@@ -279,6 +279,9 @@ interface EditorState {
   // Stage 18 — Build Pipeline
   buildModalOpen: boolean;
 
+  // Stage 19 — Plugins, AI MCP Server & Health
+  ecosystemModalOpen: boolean;
+
   // Undo / Redo
   history: HistorySnapshot;
 
@@ -485,6 +488,9 @@ interface EditorState {
   setBuildModalOpen: (open: boolean) => void;
   exportBuildToProject: (bundle: BuildArtifactBundle) => Promise<void>;
 
+  // Actions — Stage 19 Ecosystem, Plugins & MCP
+  setEcosystemModalOpen: (open: boolean) => void;
+
   // Actions — Undo / Redo & Console
   undo: () => void;
   redo: () => void;
@@ -603,6 +609,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   aiModalOpen: false,
   profilerModalOpen: false,
   buildModalOpen: false,
+  ecosystemModalOpen: false,
 
   history: commandHistory.getSnapshot(),
 
@@ -610,7 +617,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     {
       id: 'boot-1',
       level: 'info',
-      message: `Lunity v0.19.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} · Build Pipeline ready`,
+      message: `Lunity v0.20.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} · Plugins, MCP Server & Health Scanner ready`,
       source: 'Lunity.Core',
       timestamp: Date.now(),
       count: 1,
@@ -2137,6 +2144,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       'Lunity.Build'
     );
   },
+
+  setEcosystemModalOpen: (open) => set({ ecosystemModalOpen: open }),
 
   addComponentToSelected: (componentType) => {
     const selectedId = get().selectedNodeIds[0];

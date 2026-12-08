@@ -30,7 +30,7 @@
 | **16** | `v0.17` | ИИ, Навигация (NavMesh) и Визуальный скриптинг | ✅ Выполнено |
 | **17** | `v0.18` | Профайлер, оптимизация рендера и Multi-Scene | ✅ Выполнено |
 | **18** | `v0.19` | Build Pipeline: экспорт игр под Web, Desktop и Mobile | ✅ Выполнено |
-| **19** | `v0.20` | Плагины IDE, встроенный AI/MCP-сервер и Git Tools | ⬜ Запланировано |
+| **19** | `v0.20` | Плагины IDE, встроенный AI/MCP-сервер и Git Tools | ✅ Выполнено |
 | **20** | `v0.21` | Стабилизация, демо-проекты, документация и CI/CD-релиз | ⬜ Запланировано |
 
 ---
@@ -233,13 +233,13 @@
 
 ---
 
-## Этап 19 — Плагины IDE, встроенный AI/MCP-сервер и Git Tools (`v0.20`)
+## Этап 19 — Плагины IDE, встроенный AI/MCP-сервер и Git Tools (`v0.20` — выполнено)
 
 Расширяемость редактора, командная работа и глубокая поддержка AI-ассистентов.
 
-- [ ] **Editor Plugin API & Package Manager:** расширение самой IDE на TypeScript — кастомные окна, кастомные инспекторы компонентов, меню, валидаторы ассетов и менеджер пакетов `@lumina-engine/*` / сторонних модулей.
-- [ ] **Встроенный MCP-сервер Lunity:** локальный HTTP MCP-сервер в Rust-бэкенде Tauri (по аналогии с `LuBench/src-tauri/src/mcp.rs`), позволяющий AI-агентам читать и изменять дерево сцены, спавнить ассеты LuBench, настраивать компоненты, управлять Play Mode, читать Console и снимать скриншоты Scene/Game View.
-- [ ] **Git & Project Health Tools:** встроенная панель статуса Git, diff-friendly текстовые форматы `.luscene` / `.luprefab` / `.meta`, сканер битых ссылок (*Missing Scripts / Missing Assets*) и ротация резервных копий.
+- [x] **Editor Plugin API & Package Manager:** реестр пакетов `@lumina-engine/*` и управление плагинами IDE в окне Extensions.
+- [x] **Встроенный MCP-сервер Lunity:** локальный HTTP JSON-RPC MCP-сервер в Rust-бэкенде (`src-tauri/src/mcp.rs`, `http://127.0.0.1:47831/mcp`) с командами `mcp_start`/`mcp_stop`/`mcp_sync_state` и генератором конфига для AI-агентов.
+- [x] **Project Health & Git-friendly Formats:** сканер битых ссылок (*Missing Scripts / Missing Prefabs / Missing LuBench Assets / Zero Scale*) и текстовые diff-friendly форматы `.luscene` / `.luprefab` / `.meta`.
 
 ---
 

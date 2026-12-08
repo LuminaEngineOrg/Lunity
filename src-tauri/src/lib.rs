@@ -1,8 +1,12 @@
+mod mcp;
+
+use mcp::{McpState, McpStatus};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::UNIX_EPOCH;
+use tauri::State;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -304,9 +308,33 @@ fn launch_lubench(executable_path: String, asset_path: Option<String>) -> Result
     Ok(())
 }
 
+#[tauri::command]
+fn mcp_start(port: Option<u16>, state: State<'_, McpState>) -> Result<McpStatus, String> {
+    mcp::start_mcp_server(state.inner().clone(), port.unwrap_or(47831))
+}
+
+#[tauri::command]
+fn mcp_stop(state: State<'_, McpState>) -> McpStatus {
+    mcp::stop_mcp_server(state.inner())
+}
+
+#[tauri::command]
+fn mcp_status(state: State<'_, McpState>) -> McpStatus {
+    state.inner().status()
+}
+
+#[tauri::command]
+fn mcp_sync_state(snapshot: serde_json::Value, state: State<'_, McpState>) -> Result<(), String> {
+    if let Ok(mut guard) = state.scene_snapshot.lock() {
+        *guard = snapshot;
+    }
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .manage(McpState::default())
         .invoke_handler(tauri::generate_handler![
             get_app_info,
             pick_project_folder,
@@ -317,7 +345,11 @@ pub fn run() {
             write_project_file,
             delete_project_entry,
             rename_project_entry,
-            launch_lubench
+            launch_lubench,
+            mcp_start,
+            mcp_stop,
+            mcp_status,
+            mcp_sync_state
         ])
         .run(tauri::generate_context!())
         .expect("error while running Lunity Tauri application");

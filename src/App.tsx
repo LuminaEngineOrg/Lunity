@@ -4,6 +4,7 @@ import { AnimationModal } from './components/AnimationModal';
 import { AudioMixerModal } from './components/AudioMixerModal';
 import { BuildSettingsModal } from './components/BuildSettingsModal';
 import { DockWorkspace } from './components/DockWorkspace';
+import { EcosystemModal } from './components/EcosystemModal';
 import { InputEditorModal } from './components/InputEditorModal';
 import { LightingModal } from './components/LightingModal';
 import { LiveLinkModal } from './components/LiveLinkModal';
@@ -177,6 +178,7 @@ export const App: React.FC = () => {
       <AiVisualScriptModal />
       <ProfilerModal />
       <BuildSettingsModal />
+      <EcosystemModal />
     </div>
   );
 };

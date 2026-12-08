@@ -49,6 +49,7 @@ export const MenuBar: React.FC = () => {
   const setAiModalOpen = useEditorStore((s) => s.setAiModalOpen);
   const setProfilerModalOpen = useEditorStore((s) => s.setProfilerModalOpen);
   const setBuildModalOpen = useEditorStore((s) => s.setBuildModalOpen);
+  const setEcosystemModalOpen = useEditorStore((s) => s.setEcosystemModalOpen);
   const startPlayMode = useEditorStore((s) => s.startPlayMode);
   const stopPlayMode = useEditorStore((s) => s.stopPlayMode);
   const togglePausePlayMode = useEditorStore((s) => s.togglePausePlayMode);
@@ -341,6 +342,12 @@ export const MenuBar: React.FC = () => {
             >
               <span>Performance Profiler &amp; Multi-Scene...</span>
             </button>
+            <button
+              className="menu-item"
+              onClick={() => runAndClose(() => setEcosystemModalOpen(true))}
+            >
+              <span>Plugins, AI MCP Server &amp; Project Health...</span>
+            </button>
           </>
         );
       case 'window':
@@ -403,7 +410,7 @@ export const MenuBar: React.FC = () => {
         >
           <Box size={14} />
           <span>Lunity</span>
-          <span className="brand-version">v0.19</span>
+          <span className="brand-version">v0.20</span>
         </button>
 
         {menuDefs.map((m) => (
