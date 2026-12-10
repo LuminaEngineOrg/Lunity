@@ -19,7 +19,9 @@ import {
   Scaling,
 } from 'lucide-react';
 import { getThreeToneMapping } from '../../core/graphicsSettings';
+import { createNativeCursorBridge } from '../../core/nativeCursor';
 import type { SceneNodeData } from '../../core/types';
+import { ContextMenu, type ContextMenuState } from '../ContextMenu';
 import {
   computeFocusDistance,
   DEG2RAD,
@@ -425,8 +427,12 @@ export const SceneViewportPanel: React.FC = () => {
   const requestOrientationPreset = useEditorStore((s) => s.requestOrientationPreset);
   const instantiateAssetInScene = useEditorStore((s) => s.instantiateAssetInScene);
   const applyShaderAssetToNode = useEditorStore((s) => s.applyShaderAssetToNode);
+  const createSceneNode = useEditorStore((s) => s.createSceneNode);
+  const duplicateSelectedNodes = useEditorStore((s) => s.duplicateSelectedNodes);
+  const deleteSelectedNodes = useEditorStore((s) => s.deleteSelectedNodes);
 
   const [assetDragOver, setAssetDragOver] = useState(false);
+  const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
 
   const [hudAxes, setHudAxes] = useState<OrientationHudAxes>({
     x: [1, 0, 0],
@@ -704,25 +710,166 @@ export const SceneViewportPanel: React.FC = () => {
       });
     });
 
-    // --- Unity Camera Navigation (RMB Fly + Alt+LMB Orbit + MMB Pan + Wheel Zoom) ---
-    let navMode: 'none' | 'fly' | 'orbit' | 'pan' = 'none';
+    // --- Unity Camera Navigation (RMB+WASD/QE Flythrough + Alt+RMB Zoom + Alt+LMB Orbit + MMB Pan + Wheel Zoom) ---
+    let navMode: 'none' | 'fly' | 'orbit' | 'pan' | 'dolly' = 'none';
     let lastX = 0;
     let lastY = 0;
     let pointerDownX = 0;
     let pointerDownY = 0;
+    let rmbStartX = 0;
+    let rmbStartY = 0;
+    let flyLookCaptured = false;
+    let flyInteracted = false;
+    let expectWarp: { x: number; y: number; at: number } | null = null;
+    let warpInFlight = false;
     const pressedKeys = new Set<string>();
+    const nativeCursor = createNativeCursorBridge();
+
+    const beginFlyCapture = () => {
+      if (flyLookCaptured) return;
+      flyLookCaptured = true;
+      canvas.style.cursor = 'none';
+      const rect = canvas.getBoundingClientRect();
+      const cx = Math.round(rect.left + rect.width * 0.5);
+      const cy = Math.round(rect.top + rect.height * 0.5);
+
+      if (nativeCursor.isAvailable?.()) {
+        lastX = cx;
+        lastY = cy;
+        expectWarp = { x: cx, y: cy, at: performance.now() };
+        void nativeCursor.capture({ hideCursor: true, centerX: cx, centerY: cy });
+      } else if (typeof canvas.requestPointerLock === 'function') {
+        try {
+          const p = canvas.requestPointerLock() as unknown as Promise<void> | undefined;
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        } catch {
+          // Fallback to regular window mousemove deltas
+        }
+      }
+    };
+
+    const endFlyCapture = (restorePos = true) => {
+      if (!flyLookCaptured) return;
+      flyLookCaptured = false;
+      expectWarp = null;
+      warpInFlight = false;
+      canvas.style.cursor = '';
+
+      if (nativeCursor.isAvailable?.()) {
+        if (restorePos && nativeCursor.warp) {
+          void nativeCursor.warp(rmbStartX, rmbStartY);
+        }
+        void nativeCursor.release({ showCursor: true });
+      }
+      if (document.pointerLockElement === canvas) {
+        try {
+          document.exitPointerLock();
+        } catch {
+          // Ignore exitPointerLock errors
+        }
+      }
+    };
+
+    const openSceneContextMenu = (clientX: number, clientY: number) => {
+      const store = useEditorStore.getState();
+      const hasSel = store.selectedNodeIds.length > 0;
+      const primaryId = store.selectedNodeIds[0] ?? null;
+
+      setContextMenu({
+        x: clientX,
+        y: clientY,
+        items: [
+          {
+            label: 'Focus Selected',
+            shortcut: 'F',
+            disabled: !hasSel,
+            onClick: () => requestFocusSelected(),
+          },
+          {
+            label: 'Align Selected With View',
+            disabled: !primaryId,
+            onClick: () => {
+              if (!primaryId) return;
+              const cam = state.activeCam;
+              const pos = roundVec3([cam.position.x, cam.position.y, cam.position.z]);
+              const rot = radToDegTuple([cam.rotation.x, cam.rotation.y, cam.rotation.z]);
+              const node = useEditorStore.getState().scene.nodes.find((n) => n.id === primaryId);
+              if (node) {
+                commitNodeTransform(primaryId, node.transform, {
+                  position: pos,
+                  rotation: rot,
+                  scale: node.transform.scale,
+                });
+              }
+            },
+          },
+          { type: 'separator' },
+          {
+            label: 'Create Empty',
+            onClick: () => createSceneNode('empty'),
+          },
+          {
+            label: '3D Object',
+            children: [
+              { label: 'Cube', onClick: () => createSceneNode('box') },
+              { label: 'Sphere', onClick: () => createSceneNode('sphere') },
+              { label: 'Capsule', onClick: () => createSceneNode('capsule') },
+              { label: 'Cylinder', onClick: () => createSceneNode('cylinder') },
+              { label: 'Cone', onClick: () => createSceneNode('cone') },
+              { label: 'Plane', onClick: () => createSceneNode('plane') },
+              { label: 'Torus', onClick: () => createSceneNode('torus') },
+            ],
+          },
+          {
+            label: 'Light',
+            children: [
+              { label: 'Directional Light', onClick: () => createSceneNode('light') },
+              { label: 'Point Light', onClick: () => createSceneNode('point-light') },
+              { label: 'Spot Light', onClick: () => createSceneNode('spot-light') },
+            ],
+          },
+          { label: 'Camera', onClick: () => createSceneNode('camera') },
+          { label: 'Audio Source', onClick: () => createSceneNode('audio') },
+          { type: 'separator' },
+          {
+            label: 'Duplicate',
+            shortcut: 'Ctrl+D',
+            disabled: !hasSel,
+            onClick: () => duplicateSelectedNodes(),
+          },
+          {
+            label: 'Delete',
+            shortcut: 'Del',
+            danger: true,
+            disabled: !hasSel,
+            onClick: () => deleteSelectedNodes(),
+          },
+        ],
+      });
+    };
 
     const onContextMenu = (e: MouseEvent) => e.preventDefault();
 
     const onPointerDown = (e: MouseEvent) => {
       if (state.isDraggingGizmo) return;
+      setContextMenu(null);
       lastX = e.clientX;
       lastY = e.clientY;
       pointerDownX = e.clientX;
       pointerDownY = e.clientY;
 
-      if (e.button === 2) {
+      if (e.button === 2 && e.altKey) {
+        // Unity Alt + RMB = Smooth Dolly Zoom
+        navMode = 'dolly';
+        rmbStartX = e.clientX;
+        rmbStartY = e.clientY;
+        flyInteracted = true;
+      } else if (e.button === 2) {
+        // Unity RMB = Flythrough Mode (Free-look + WASD/QE + Wheel Speed)
         navMode = 'fly';
+        rmbStartX = e.clientX;
+        rmbStartY = e.clientY;
+        flyInteracted = false;
         setFlyActive(true);
       } else if (e.button === 1 || (e.button === 0 && viewportRef.current.tool === 'hand' && !e.altKey)) {
         navMode = 'pan';
@@ -733,10 +880,60 @@ export const SceneViewportPanel: React.FC = () => {
 
     const onPointerMove = (e: MouseEvent) => {
       if (navMode === 'none') return;
-      const dx = e.clientX - lastX;
-      const dy = e.clientY - lastY;
-      lastX = e.clientX;
-      lastY = e.clientY;
+
+      let dx = 0;
+      let dy = 0;
+
+      if (navMode === 'fly' && document.pointerLockElement === canvas) {
+        dx = e.movementX || 0;
+        dy = e.movementY || 0;
+      } else if (navMode === 'fly' && flyLookCaptured && nativeCursor.isAvailable?.()) {
+        const now = performance.now();
+        if (expectWarp) {
+          if (Math.hypot(e.clientX - expectWarp.x, e.clientY - expectWarp.y) <= 6) {
+            lastX = e.clientX;
+            lastY = e.clientY;
+            expectWarp = null;
+            warpInFlight = false;
+            return;
+          }
+          if (now - expectWarp.at > 150) {
+            expectWarp = null;
+            warpInFlight = false;
+          }
+        }
+        dx = e.clientX - lastX;
+        dy = e.clientY - lastY;
+        if (Math.abs(dx) > 350 || Math.abs(dy) > 350) {
+          dx = e.movementX || 0;
+          dy = e.movementY || 0;
+        }
+        lastX = e.clientX;
+        lastY = e.clientY;
+
+        const rect = canvas.getBoundingClientRect();
+        const mx = Math.min(60, rect.width * 0.22);
+        const my = Math.min(60, rect.height * 0.22);
+        if (
+          !warpInFlight &&
+          nativeCursor.warp &&
+          (e.clientX < rect.left + mx ||
+            e.clientX > rect.right - mx ||
+            e.clientY < rect.top + my ||
+            e.clientY > rect.bottom - my)
+        ) {
+          const cx = Math.round(rect.left + rect.width * 0.5);
+          const cy = Math.round(rect.top + rect.height * 0.5);
+          expectWarp = { x: cx, y: cy, at: now };
+          warpInFlight = true;
+          void nativeCursor.warp(cx, cy);
+        }
+      } else {
+        dx = e.clientX - lastX;
+        dy = e.clientY - lastY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+      }
 
       if (navMode === 'orbit') {
         state.yaw -= dx * 0.0065;
@@ -745,22 +942,33 @@ export const SceneViewportPanel: React.FC = () => {
           Math.min(Math.PI / 2 - 0.03, state.pitch - dy * 0.0065)
         );
         updateCameraPose(state.activeCam, state.pivot, state.yaw, state.pitch, state.distance);
-      } else if (navMode === 'fly') {
-        // Rotate camera in place around camera position
-        const camPos = state.activeCam.position.clone();
-        state.yaw -= dx * 0.0048;
-        state.pitch = Math.max(
-          -Math.PI / 2 + 0.03,
-          Math.min(Math.PI / 2 - 0.03, state.pitch - dy * 0.0048)
-        );
-        const cosP = Math.cos(state.pitch);
-        const forward = new THREE.Vector3(
-          -Math.sin(state.yaw) * cosP,
-          Math.sin(state.pitch),
-          -Math.cos(state.yaw) * cosP
-        ).normalize();
-        state.pivot.copy(camPos).addScaledVector(forward, state.distance);
+      } else if (navMode === 'dolly') {
+        // Unity Alt + RMB drag right/down zooms in, left/up zooms out
+        const zoomDelta = (dx + dy) * 0.0055;
+        state.distance = Math.max(1.0, Math.min(350, state.distance * Math.exp(-zoomDelta)));
         updateCameraPose(state.activeCam, state.pivot, state.yaw, state.pitch, state.distance);
+      } else if (navMode === 'fly') {
+        if (!flyInteracted && Math.hypot(e.clientX - pointerDownX, e.clientY - pointerDownY) >= 3) {
+          flyInteracted = true;
+          beginFlyCapture();
+        }
+        if (flyInteracted) {
+          // Rotate camera in place around camera position
+          const camPos = state.activeCam.position.clone();
+          state.yaw -= dx * 0.0048;
+          state.pitch = Math.max(
+            -Math.PI / 2 + 0.03,
+            Math.min(Math.PI / 2 - 0.03, state.pitch - dy * 0.0048)
+          );
+          const cosP = Math.cos(state.pitch);
+          const forward = new THREE.Vector3(
+            -Math.sin(state.yaw) * cosP,
+            Math.sin(state.pitch),
+            -Math.cos(state.yaw) * cosP
+          ).normalize();
+          state.pivot.copy(camPos).addScaledVector(forward, state.distance);
+          updateCameraPose(state.activeCam, state.pivot, state.yaw, state.pitch, state.distance);
+        }
       } else if (navMode === 'pan') {
         const panScale = Math.max(0.002, state.distance * 0.0014);
         const right = new THREE.Vector3().setFromMatrixColumn(state.activeCam.matrixWorld, 0);
@@ -773,9 +981,21 @@ export const SceneViewportPanel: React.FC = () => {
 
     const onPointerUp = (e: MouseEvent) => {
       const moved = Math.hypot(e.clientX - pointerDownX, e.clientY - pointerDownY);
+      const prevMode = navMode;
       const wasNav = navMode !== 'none';
-      if (navMode === 'fly') setFlyActive(false);
+      const didFlyInteract = flyInteracted;
+      if (navMode === 'fly') {
+        setFlyActive(false);
+        endFlyCapture(true);
+      }
       navMode = 'none';
+      flyInteracted = false;
+
+      // Quick RMB click (without flying/dragging) opens Unity Scene Context Menu
+      if (e.button === 2 && prevMode === 'fly' && !didFlyInteract && moved < 4) {
+        openSceneContextMenu(e.clientX, e.clientY);
+        return;
+      }
 
       // Click-to-select in 3D via raycasting
       if (e.button === 0 && !wasNav && !state.isDraggingGizmo && moved < 5) {
@@ -868,10 +1088,21 @@ export const SceneViewportPanel: React.FC = () => {
       }
     };
 
+    const onBlur = () => {
+      pressedKeys.clear();
+      if (navMode === 'fly') {
+        setFlyActive(false);
+        endFlyCapture(false);
+      }
+      navMode = 'none';
+      flyInteracted = false;
+    };
+
     canvas.addEventListener('contextmenu', onContextMenu);
     canvas.addEventListener('mousedown', onPointerDown);
     window.addEventListener('mousemove', onPointerMove);
     window.addEventListener('mouseup', onPointerUp);
+    window.addEventListener('blur', onBlur);
     canvas.addEventListener('wheel', onWheel, { passive: false });
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
@@ -912,14 +1143,18 @@ export const SceneViewportPanel: React.FC = () => {
         const up = new THREE.Vector3(0, 1, 0);
         const move = new THREE.Vector3();
 
-        if (pressedKeys.has('KeyW')) move.add(forward);
-        if (pressedKeys.has('KeyS')) move.sub(forward);
-        if (pressedKeys.has('KeyD')) move.add(right);
-        if (pressedKeys.has('KeyA')) move.sub(right);
+        if (pressedKeys.has('KeyW') || pressedKeys.has('ArrowUp')) move.add(forward);
+        if (pressedKeys.has('KeyS') || pressedKeys.has('ArrowDown')) move.sub(forward);
+        if (pressedKeys.has('KeyD') || pressedKeys.has('ArrowRight')) move.add(right);
+        if (pressedKeys.has('KeyA') || pressedKeys.has('ArrowLeft')) move.sub(right);
         if (pressedKeys.has('KeyE')) move.add(up);
         if (pressedKeys.has('KeyQ')) move.sub(up);
 
         if (move.lengthSq() > 0) {
+          if (!flyInteracted) {
+            flyInteracted = true;
+            beginFlyCapture();
+          }
           move.normalize().multiplyScalar(speed);
           state.pivot.add(move);
           updateCameraPose(state.activeCam, state.pivot, state.yaw, state.pitch, state.distance);
@@ -952,11 +1187,13 @@ export const SceneViewportPanel: React.FC = () => {
 
     return () => {
       cancelAnimationFrame(rafId);
+      endFlyCapture(false);
       resizeObserver.disconnect();
       canvas.removeEventListener('contextmenu', onContextMenu);
       canvas.removeEventListener('mousedown', onPointerDown);
       window.removeEventListener('mousemove', onPointerMove);
       window.removeEventListener('mouseup', onPointerUp);
+      window.removeEventListener('blur', onBlur);
       canvas.removeEventListener('wheel', onWheel);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
@@ -1559,11 +1796,13 @@ export const SceneViewportPanel: React.FC = () => {
             <span className="chip accent">VERTEX SNAP ACTIVE (V)</span>
           ) : (
             <span className="viewport-hint-text">
-              RMB+WASD Fly · Alt+LMB Orbit · MMB Pan · Q/W/E/R Tools · V Vertex Snap · F Focus
+              RMB+WASD/QE Fly · Alt+LMB Orbit · Alt+RMB Zoom · MMB Pan · Q/W/E/R Tools · F Focus
             </span>
           )}
         </div>
       </div>
+
+      <ContextMenu menu={contextMenu} onClose={() => setContextMenu(null)} />
     </div>
   );
 };

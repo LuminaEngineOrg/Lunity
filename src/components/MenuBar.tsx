@@ -36,6 +36,8 @@ export const MenuBar: React.FC = () => {
   const liveLinkStatus = useEditorStore((s) => s.liveLinkStatus);
   const playState = useEditorStore((s) => s.playState);
   const keepPlayModeChanges = useEditorStore((s) => s.keepPlayModeChanges);
+  const detachedPanels = useEditorStore((s) => s.detachedPanels);
+  const floatingPanels = useEditorStore((s) => s.floatingPanels);
 
   const setTheme = useEditorStore((s) => s.setTheme);
   const setLiveLinkModalOpen = useEditorStore((s) => s.setLiveLinkModalOpen);
@@ -62,6 +64,7 @@ export const MenuBar: React.FC = () => {
   const setHubOpen = useEditorStore((s) => s.setHubOpen);
   const applyLayoutPreset = useEditorStore((s) => s.applyLayoutPreset);
   const openDockPanel = useEditorStore((s) => s.openDockPanel);
+  const redockAllPanels = useEditorStore((s) => s.redockAllPanels);
   const saveActiveScene = useEditorStore((s) => s.saveActiveScene);
   const refreshProjectTree = useEditorStore((s) => s.refreshProjectTree);
   const createSceneNode = useEditorStore((s) => s.createSceneNode);
@@ -356,15 +359,40 @@ export const MenuBar: React.FC = () => {
         return (
           <>
             <div className="menu-section-label">Panels</div>
-            {ALL_DOCK_PANELS.map((panelId) => (
-              <button
-                key={panelId}
-                className="menu-item"
-                onClick={() => runAndClose(() => openDockPanel(panelId))}
-              >
-                <span>{t.panels[panelId]}</span>
-              </button>
-            ))}
+            {ALL_DOCK_PANELS.map((panelId) => {
+              const isDetached =
+                detachedPanels.includes(panelId) ||
+                floatingPanels.some((f) => f.panelId === panelId);
+              return (
+                <button
+                  key={panelId}
+                  className="menu-item"
+                  onClick={() => runAndClose(() => openDockPanel(panelId))}
+                >
+                  <span>{t.panels[panelId]}</span>
+                  {isDetached && (
+                    <span className="menu-shortcut">
+                      {settings.language === 'ru' ? 'Отдельное окно' : 'Detached'}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+            {(detachedPanels.length > 0 || floatingPanels.length > 0) && (
+              <>
+                <div className="menu-sep" />
+                <button
+                  className="menu-item"
+                  onClick={() => runAndClose(() => redockAllPanels())}
+                >
+                  <span>
+                    {settings.language === 'ru'
+                      ? 'Вернуть все вынесенные панели'
+                      : 'Dock All Detached Panels'}
+                  </span>
+                </button>
+              </>
+            )}
             <div className="menu-sep" />
             <div className="menu-section-label">{t.actions.layouts}</div>
             {(['default', '2x3', 'wide', 'tall'] as LayoutPresetId[]).map((preset) => (
@@ -412,7 +440,7 @@ export const MenuBar: React.FC = () => {
         >
           <Box size={14} />
           <span>Lunity</span>
-          <span className="brand-version">v0.22</span>
+          <span className="brand-version">v0.23</span>
         </button>
 
         {menuDefs.map((m) => (

@@ -13,6 +13,7 @@ import {
   Unlink,
 } from 'lucide-react';
 import {
+  createDefaultComponentProps,
   DEFAULT_LAYERS,
   getComponentSchema,
   searchComponentSchemas,
@@ -22,6 +23,7 @@ import { computeAutoFitColliderProps } from '../../core/physicsSettings';
 import { computePrefabOverrides } from '../../core/prefabSystem';
 import { roundEditorValue } from '../../core/viewportMath';
 import { useEditorStore } from '../../store/useEditorStore';
+import { ContextMenu, type ContextMenuState } from '../ContextMenu';
 
 interface ScrubberFieldProps {
   label: string;
@@ -111,6 +113,7 @@ export const InspectorPanel: React.FC = () => {
 
   const [addCompOpen, setAddCompOpen] = useState(false);
   const [compSearch, setCompSearch] = useState('');
+  const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [newTagDraft, setNewTagDraft] = useState('');
   const [addingTag, setAddingTag] = useState(false);
 
@@ -381,7 +384,40 @@ export const InspectorPanel: React.FC = () => {
 
       {/* Transform Section with Draggable Scrubbers */}
       <div className="inspector-section">
-        <div className="inspector-section-title">
+        <div
+          className="inspector-section-title"
+          onContextMenu={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setContextMenu({
+              x: e.clientX,
+              y: e.clientY,
+              items: [
+                {
+                  label: 'Reset Transform',
+                  onClick: () => {
+                    updateNodeTransform(primary.id, 'position', [0, 0, 0]);
+                    updateNodeTransform(primary.id, 'rotation', [0, 0, 0]);
+                    updateNodeTransform(primary.id, 'scale', [1, 1, 1]);
+                  },
+                },
+                { type: 'separator' },
+                {
+                  label: 'Reset Position',
+                  onClick: () => updateNodeTransform(primary.id, 'position', [0, 0, 0]),
+                },
+                {
+                  label: 'Reset Rotation',
+                  onClick: () => updateNodeTransform(primary.id, 'rotation', [0, 0, 0]),
+                },
+                {
+                  label: 'Reset Scale',
+                  onClick: () => updateNodeTransform(primary.id, 'scale', [1, 1, 1]),
+                },
+              ],
+            });
+          }}
+        >
           <span>Transform</span>
           <button
             className="tree-mini-btn"
@@ -687,7 +723,55 @@ export const InspectorPanel: React.FC = () => {
           getComponentSchema(comp.type) ?? compiledScripts[comp.type]?.schema;
         return (
           <div className="inspector-section" key={comp.id}>
-            <div className="inspector-section-title">
+            <div
+              className="inspector-section-title"
+              onContextMenu={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setContextMenu({
+                  x: e.clientX,
+                  y: e.clientY,
+                  items: [
+                    {
+                      label: 'Reset',
+                      onClick: () => {
+                        const defaults = createDefaultComponentProps(comp.type);
+                        for (const [k, v] of Object.entries(defaults)) {
+                          updateComponentProp(primary.id, comp.id, k, v);
+                        }
+                      },
+                    },
+                    { type: 'separator' },
+                    {
+                      label: 'Move Up',
+                      disabled: idx === 0,
+                      onClick: () => moveComponentOrder(primary.id, comp.id, -1),
+                    },
+                    {
+                      label: 'Move Down',
+                      disabled: idx === primary.components.length - 1,
+                      onClick: () => moveComponentOrder(primary.id, comp.id, 1),
+                    },
+                    { type: 'separator' },
+                    {
+                      label: 'Copy Component',
+                      onClick: () => copyComponent(primary.id, comp.id),
+                    },
+                    {
+                      label: 'Paste Component Values',
+                      disabled: !componentClipboard,
+                      onClick: () => pasteComponentToSelected(),
+                    },
+                    { type: 'separator' },
+                    {
+                      label: 'Remove Component',
+                      danger: true,
+                      onClick: () => removeComponent(primary.id, comp.id),
+                    },
+                  ],
+                });
+              }}
+            >
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
                 <input
                   type="checkbox"
@@ -940,6 +1024,7 @@ export const InspectorPanel: React.FC = () => {
           </div>
         </div>
       )}
+      <ContextMenu menu={contextMenu} onClose={() => setContextMenu(null)} />
     </div>
   );
 };

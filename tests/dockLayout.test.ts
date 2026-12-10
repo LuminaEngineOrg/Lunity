@@ -3,13 +3,17 @@ import {
   ALL_DOCK_PANELS,
   closeTab,
   createPresetLayout,
+  detachPanelFromTree,
+  dockPanelIntoTree,
   findGroupByPanel,
   listOpenPanels,
   moveTabToGroup,
   openOrFocusTab,
+  reorderTabInGroup,
   resizeSplit,
 } from '../src/core/dockLayout';
 import type { LayoutPresetId } from '../src/core/types';
+import { useEditorStore } from '../src/store/useEditorStore';
 
 describe('dockLayout', () => {
   it('all 4 layout presets contain every core IDE panel', () => {
@@ -49,6 +53,52 @@ describe('dockLayout', () => {
     const split = moveTabToGroup(merged, 'console', newInspectorGroup!.id, 'bottom');
     const consoleGroup = findGroupByPanel(split, 'console');
     expect(consoleGroup?.tabs).toEqual(['console']);
+  });
+
+  it('reorders tabs within a group, detaches panels safely, and redocks them to target zones', () => {
+    const base = createPresetLayout('default');
+    const bottomGrp = findGroupByPanel(base, 'project')!;
+    expect(bottomGrp.tabs).toEqual(['project', 'console', 'scripts']);
+
+    const reordered = reorderTabInGroup(base, bottomGrp.id, 'scripts', 0);
+    const updatedBottom = findGroupByPanel(reordered, 'scripts')!;
+    expect(updatedBottom.tabs).toEqual(['scripts', 'project', 'console']);
+    expect(updatedBottom.activeTab).toBe('scripts');
+
+    // Detach Inspector panel
+    const { tree: afterDetach, detached } = detachPanelFromTree(reordered, 'inspector');
+    expect(detached).toBe(true);
+    expect(listOpenPanels(afterDetach)).not.toContain('inspector');
+
+    // Redock Inspector on the right of Scene viewport
+    const sceneGrp = findGroupByPanel(afterDetach, 'scene')!;
+    const redocked = dockPanelIntoTree(afterDetach, 'inspector', sceneGrp.id, 'right');
+    expect(listOpenPanels(redocked)).toContain('inspector');
+    expect(findGroupByPanel(redocked, 'inspector')?.tabs).toEqual(['inspector']);
+
+    // Refuse detaching last remaining panel
+    let single = afterDetach;
+    for (const p of listOpenPanels(afterDetach)) {
+      const r = detachPanelFromTree(single, p);
+      single = r.tree;
+    }
+    expect(listOpenPanels(single).length).toBe(1);
+    const lastPanel = listOpenPanels(single)[0];
+    expect(detachPanelFromTree(single, lastPanel).detached).toBe(false);
+  });
+
+  it('supports detaching, floating fallback, and redocking through useEditorStore', async () => {
+    useEditorStore.getState().applyLayoutPreset('default');
+    await useEditorStore.getState().detachDockPanel('console', { preferFloating: true });
+
+    const s1 = useEditorStore.getState();
+    expect(s1.floatingPanels.some((f) => f.panelId === 'console')).toBe(true);
+    expect(listOpenPanels(s1.dockTree)).not.toContain('console');
+
+    s1.redockPanel('console');
+    const s2 = useEditorStore.getState();
+    expect(s2.floatingPanels.some((f) => f.panelId === 'console')).toBe(false);
+    expect(listOpenPanels(s2.dockTree)).toContain('console');
   });
 
   it('resizes split ratios with minimum size clamping', () => {

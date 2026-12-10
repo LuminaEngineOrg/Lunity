@@ -363,3 +363,89 @@ export function resizeSplit(
     ),
   };
 }
+
+export function reorderTabInGroup(
+  root: DockNode,
+  groupId: string,
+  panel: DockPanelId,
+  targetIndex: number
+): DockNode {
+  if (root.type === 'tabs') {
+    if (root.id !== groupId || !root.tabs.includes(panel)) return root;
+    const without = root.tabs.filter((t) => t !== panel);
+    const clamped = Math.max(0, Math.min(without.length, targetIndex));
+    without.splice(clamped, 0, panel);
+    return { ...root, tabs: without, activeTab: panel };
+  }
+  return {
+    ...root,
+    children: root.children.map((c) => reorderTabInGroup(c, groupId, panel, targetIndex)),
+  };
+}
+
+export function detachPanelFromTree(
+  root: DockNode,
+  panel: DockPanelId
+): { tree: DockNode; detached: boolean } {
+  const open = listOpenPanels(root);
+  if (!open.includes(panel) || open.length <= 1) {
+    return { tree: root, detached: false };
+  }
+  const next = removePanelFromTree(root, panel);
+  if (!next) return { tree: root, detached: false };
+  return { tree: next, detached: true };
+}
+
+export function dockPanelIntoTree(
+  root: DockNode,
+  panel: DockPanelId,
+  targetGroupId?: string,
+  zone: DockDropZone = 'center'
+): DockNode {
+  if (findGroupByPanel(root, panel)) {
+    if (targetGroupId) {
+      return moveTabToGroup(root, panel, targetGroupId, zone);
+    }
+    return openOrFocusTab(root, panel);
+  }
+  if (!targetGroupId) {
+    return openOrFocusTab(root, panel);
+  }
+
+  let inserted = false;
+  const insertIntoTarget = (node: DockNode): DockNode => {
+    if (node.type === 'tabs') {
+      if (node.id !== targetGroupId) return node;
+      inserted = true;
+      if (zone === 'center') {
+        return { ...node, tabs: [...node.tabs, panel], activeTab: panel };
+      }
+      const newGroup: DockTabGroupNode = {
+        type: 'tabs',
+        id: nextId('grp'),
+        tabs: [panel],
+        activeTab: panel,
+      };
+      const direction: 'row' | 'column' =
+        zone === 'left' || zone === 'right' ? 'row' : 'column';
+      const first = zone === 'left' || zone === 'top';
+      return {
+        type: 'split',
+        id: nextId('split'),
+        direction,
+        sizes: [50, 50],
+        children: first ? [newGroup, node] : [node, newGroup],
+      };
+    }
+    return {
+      ...node,
+      children: node.children.map(insertIntoTarget),
+    };
+  };
+
+  const next = normalizeTree(insertIntoTarget(root));
+  if (!inserted || !next) {
+    return openOrFocusTab(root, panel);
+  }
+  return next;
+}

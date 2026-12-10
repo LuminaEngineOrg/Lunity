@@ -19,6 +19,7 @@ import { TerrainModal } from './components/TerrainModal';
 import { UiDesignerModal } from './components/UiDesignerModal';
 import { VfxEditorModal } from './components/VfxEditorModal';
 import { releaseAllNativeCursors } from './core/nativeCursor';
+import { initWindowSync, type SyncStoreLike } from './core/windowSync';
 import { useEditorStore } from './store/useEditorStore';
 
 export const App: React.FC = () => {
@@ -57,6 +58,27 @@ export const App: React.FC = () => {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
+
+  useEffect(() => {
+    return initWindowSync(useEditorStore as unknown as SyncStoreLike, 'main');
+  }, []);
+
+  // Suppress native browser right-click menu on IDE chrome (keep enabled inside text inputs)
+  useEffect(() => {
+    const onContext = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      const inEditable =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.isContentEditable);
+      if (!inEditable) {
+        e.preventDefault();
+      }
+    };
+    window.addEventListener('contextmenu', onContext);
+    return () => window.removeEventListener('contextmenu', onContext);
+  }, []);
 
   useEffect(() => {
     if (!autoSaveEnabled || !activeProject) return;

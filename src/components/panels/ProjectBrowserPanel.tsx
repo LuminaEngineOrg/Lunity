@@ -19,10 +19,13 @@ import {
 import {
   classifyAssetKind,
   isLuBenchEditable,
+  SAMPLE_LUBENCH_HOLO_SHADER,
 } from '../../core/luBenchBridge';
 import { ProjectFS } from '../../core/projectFs';
+import { generateComponentTemplate } from '../../core/scriptRuntime';
 import type { AssetKind, AssetMetaFile, FsEntry } from '../../core/types';
 import { useEditorStore } from '../../store/useEditorStore';
+import { ContextMenu, type ContextMenuItem, type ContextMenuState } from '../ContextMenu';
 
 type AssetFilter = 'all' | 'lubench' | 'prefab' | 'lushader' | 'scene' | 'script' | 'model' | 'texture';
 
@@ -42,6 +45,7 @@ export const ProjectBrowserPanel: React.FC = () => {
   const createPrefabFromNode = useEditorStore((s) => s.createPrefabFromNode);
   const openPrefabIsolation = useEditorStore((s) => s.openPrefabIsolation);
   const openScriptFile = useEditorStore((s) => s.openScriptFile);
+  const createNewScript = useEditorStore((s) => s.createNewScript);
   const setSettingsOpen = useEditorStore((s) => s.setSettingsOpen);
   const log = useEditorStore((s) => s.log);
 
@@ -52,6 +56,7 @@ export const ProjectBrowserPanel: React.FC = () => {
   const [selectedAsset, setSelectedAsset] = useState<FsEntry | null>(null);
   const [selectedMeta, setSelectedMeta] = useState<AssetMetaFile | null>(null);
   const [dragOverBrowser, setDragOverBrowser] = useState(false);
+  const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -345,6 +350,45 @@ export const ProjectBrowserPanel: React.FC = () => {
               gridTemplateColumns: `repeat(auto-fill, minmax(${tileSize}px, 1fr))`,
               padding: 8,
             }}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              const createSubmenu: ContextMenuItem[] = [
+                {
+                  label: 'TypeScript Component (.ts)',
+                  onClick: () => {
+                    const name = `NewBehavior${Math.floor(Math.random() * 90 + 10)}`;
+                    void createNewScript(name, generateComponentTemplate(name));
+                  },
+                },
+                {
+                  label: 'LuBench Shader (.lushader.json)',
+                  onClick: () => {
+                    const name = `Shader_${Math.floor(Math.random() * 90 + 10)}.lushader.json`;
+                    void importAssetsToProject(
+                      [{ name, content: JSON.stringify(SAMPLE_LUBENCH_HOLO_SHADER, null, 2) }],
+                      currentFolder || 'Assets/Shaders'
+                    );
+                  },
+                },
+              ];
+              setContextMenu({
+                x: e.clientX,
+                y: e.clientY,
+                items: [
+                  { label: 'Create', children: createSubmenu },
+                  { type: 'separator' },
+                  {
+                    label: 'Import New Asset...',
+                    onClick: () => fileInputRef.current?.click(),
+                  },
+                  {
+                    label: 'Refresh',
+                    onClick: () => void refreshProjectTree(),
+                  },
+                ],
+              });
+            }}
           >
             {displayedItems.map((entry) => {
               const kind = classifyAssetKind(entry.relPath, entry.isDir);
@@ -364,6 +408,60 @@ export const ProjectBrowserPanel: React.FC = () => {
                   }}
                   onClick={() => void selectAssetAndLoadMeta(entry)}
                   onDoubleClick={() => handleActivateEntry(entry)}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    void selectAssetAndLoadMeta(entry);
+                    const items: ContextMenuItem[] = [
+                      {
+                        label: entry.isDir ? 'Open Folder' : 'Open',
+                        onClick: () => handleActivateEntry(entry),
+                      },
+                    ];
+                    if (kind === 'luasset' || kind === 'prefab' || kind === 'lubench') {
+                      items.push({
+                        label: 'Instantiate in Scene',
+                        onClick: () => void instantiateAssetInScene(entry.relPath),
+                      });
+                    }
+                    if (kind === 'prefab') {
+                      items.push({
+                        label: 'Open Prefab Isolation',
+                        onClick: () => void openPrefabIsolation(entry.relPath),
+                      });
+                    }
+                    if (kind === 'lushader') {
+                      items.push({
+                        label: 'Apply Shader to Selected',
+                        disabled: selectedNodeIds.length === 0,
+                        onClick: () => {
+                          if (selectedNodeIds[0]) {
+                            void applyShaderAssetToNode(entry.relPath, selectedNodeIds[0]);
+                          }
+                        },
+                      });
+                    }
+                    if (isLu) {
+                      items.push({
+                        label: 'Edit in LuBench Studio',
+                        onClick: () => void handleOpenInLuBench(entry),
+                      });
+                    }
+                    if (!entry.isDir) {
+                      items.push(
+                        { type: 'separator' },
+                        {
+                          label: 'Delete',
+                          danger: true,
+                          onClick: () => {
+                            void deleteProjectAsset(entry.relPath);
+                            if (selectedAsset?.relPath === entry.relPath) setSelectedAsset(null);
+                          },
+                        }
+                      );
+                    }
+                    setContextMenu({ x: e.clientX, y: e.clientY, items });
+                  }}
                   title={`${entry.relPath} — Double-click or drag into Scene View`}
                 >
                   {iconForKind(kind)}
@@ -440,6 +538,7 @@ export const ProjectBrowserPanel: React.FC = () => {
           )}
         </div>
       </div>
+      <ContextMenu menu={contextMenu} onClose={() => setContextMenu(null)} />
     </div>
   );
 };

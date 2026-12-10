@@ -3,11 +3,20 @@ import { VERSION as LUMINA_ENGINE_VERSION } from '@lumina-engine/core';
 import {
   closeTab,
   createPresetLayout,
+  detachPanelFromTree,
+  dockPanelIntoTree,
   moveTabToGroup,
   openOrFocusTab,
+  reorderTabInGroup,
   resizeSplit,
   setActiveTab,
 } from '../core/dockLayout';
+import {
+  closeDetachedWindow,
+  focusDetachedWindow,
+  getDefaultPanelWindowSize,
+  openDetachedWindow,
+} from '../core/windowSync';
 import { CommandHistory, type HistorySnapshot } from '../core/history';
 import { createDefaultComponentProps, DEFAULT_TAGS } from '../core/componentRegistry';
 import {
@@ -179,6 +188,14 @@ interface EditorState {
   dockTree: DockNode;
   focusedPanel: DockPanelId;
   maximizedPanel: DockPanelId | null;
+  detachedPanels: DockPanelId[];
+  floatingPanels: Array<{
+    panelId: DockPanelId;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  }>;
 
   // Stage 1 — Scene Viewport State
   viewport: {
@@ -304,6 +321,17 @@ interface EditorState {
   closeDockTab: (panel: DockPanelId) => void;
   openDockPanel: (panel: DockPanelId) => void;
   moveDockTab: (panel: DockPanelId, targetGroupId: string, zone: DockDropZone) => void;
+  reorderDockTab: (groupId: string, panel: DockPanelId, targetIndex: number) => void;
+  detachDockPanel: (
+    panel: DockPanelId,
+    opts?: { title?: string; screenX?: number; screenY?: number; clientX?: number; clientY?: number; width?: number; height?: number; preferFloating?: boolean }
+  ) => Promise<void>;
+  redockPanel: (panel: DockPanelId, targetGroupId?: string, zone?: DockDropZone) => void;
+  redockAllPanels: () => void;
+  updateFloatingPanel: (
+    panel: DockPanelId,
+    patch: Partial<{ x: number; y: number; width: number; height: number }>
+  ) => void;
   resizeDockSplit: (splitId: string, index: number, deltaPercent: number) => void;
   setFocusedPanel: (panel: DockPanelId) => void;
   toggleMaximizePanel: (panel?: DockPanelId) => void;
@@ -543,6 +571,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   dockTree: initialLayoutData?.tree ?? createPresetLayout('default'),
   focusedPanel: 'scene',
   maximizedPanel: null,
+  detachedPanels: [],
+  floatingPanels: [],
 
   viewport: {
     tool: 'move',
@@ -625,7 +655,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     {
       id: 'boot-1',
       level: 'info',
-      message: `Lunity v0.22.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} · Press Ctrl+Alt to exit Play Mode`,
+      message: `Lunity v0.23.0 initialized · LuminaEngine v${LUMINA_ENGINE_VERSION || '2.0.0'} · Press Ctrl+Alt to exit Play Mode`,
       source: 'Lunity.Core',
       timestamp: Date.now(),
       count: 1,
@@ -660,9 +690,19 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setHubOpen: (open) => set({ hubOpen: open }),
 
   applyLayoutPreset: (preset) => {
+    const prevDetached = get().detachedPanels;
+    for (const p of prevDetached) {
+      void closeDetachedWindow(p);
+    }
     const tree = createPresetLayout(preset);
     safeWriteJson(LAYOUT_KEY, { preset, tree });
-    set({ layoutPreset: preset, dockTree: tree, maximizedPanel: null });
+    set({
+      layoutPreset: preset,
+      dockTree: tree,
+      maximizedPanel: null,
+      detachedPanels: [],
+      floatingPanels: [],
+    });
     get().log('info', `Workspace layout switched to "${preset}"`, 'Lunity.Dock');
   },
 
@@ -682,15 +722,156 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   },
 
   openDockPanel: (panel) => {
-    const tree = openOrFocusTab(get().dockTree, panel);
-    safeWriteJson(LAYOUT_KEY, { preset: get().layoutPreset, tree });
+    const state = get();
+    if (state.detachedPanels.includes(panel)) {
+      void focusDetachedWindow(panel, `Lunity — ${panel}`);
+      set({ focusedPanel: panel });
+      return;
+    }
+    if (state.floatingPanels.some((f) => f.panelId === panel)) {
+      set({ focusedPanel: panel });
+      return;
+    }
+    const tree = openOrFocusTab(state.dockTree, panel);
+    safeWriteJson(LAYOUT_KEY, { preset: state.layoutPreset, tree });
     set({ dockTree: tree, focusedPanel: panel });
   },
 
   moveDockTab: (panel, targetGroupId, zone) => {
-    const tree = moveTabToGroup(get().dockTree, panel, targetGroupId, zone);
+    const state = get();
+    const wasFloating = state.floatingPanels.some((f) => f.panelId === panel);
+    const wasDetached = state.detachedPanels.includes(panel);
+    const tree =
+      wasFloating || wasDetached
+        ? dockPanelIntoTree(state.dockTree, panel, targetGroupId, zone)
+        : moveTabToGroup(state.dockTree, panel, targetGroupId, zone);
+    if (wasDetached) {
+      void closeDetachedWindow(panel);
+    }
+    safeWriteJson(LAYOUT_KEY, { preset: state.layoutPreset, tree });
+    set({
+      dockTree: tree,
+      focusedPanel: panel,
+      floatingPanels: state.floatingPanels.filter((f) => f.panelId !== panel),
+      detachedPanels: state.detachedPanels.filter((p) => p !== panel),
+    });
+  },
+
+  reorderDockTab: (groupId, panel, targetIndex) => {
+    const tree = reorderTabInGroup(get().dockTree, groupId, panel, targetIndex);
     safeWriteJson(LAYOUT_KEY, { preset: get().layoutPreset, tree });
     set({ dockTree: tree, focusedPanel: panel });
+  },
+
+  detachDockPanel: async (panel, opts = {}) => {
+    const state = get();
+    const alreadyFloating = state.floatingPanels.some((f) => f.panelId === panel);
+    let nextTree = state.dockTree;
+
+    if (!alreadyFloating && !state.detachedPanels.includes(panel)) {
+      const res = detachPanelFromTree(state.dockTree, panel);
+      if (!res.detached) {
+        get().log('warn', 'Cannot detach the last remaining panel in the main window.', 'Lunity.Dock');
+        return;
+      }
+      nextTree = res.tree;
+    }
+
+    const title = opts.title || `Lunity — ${panel}`;
+    const defSize = getDefaultPanelWindowSize(panel);
+    const mode = opts.preferFloating
+      ? 'floating'
+      : await openDetachedWindow(panel, {
+          title,
+          screenX: opts.screenX,
+          screenY: opts.screenY,
+          width: opts.width ?? defSize.width,
+          height: opts.height ?? defSize.height,
+        });
+
+    if (mode === 'floating') {
+      const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
+      const vh = typeof window !== 'undefined' ? window.innerHeight : 760;
+      const w = Math.min(opts.width ?? Math.min(defSize.width, 640), vw - 40);
+      const h = Math.min(opts.height ?? Math.min(defSize.height, 460), vh - 80);
+      const x = Math.max(12, Math.min(vw - w - 12, (opts.clientX ?? vw * 0.5) - w * 0.4));
+      const y = Math.max(42, Math.min(vh - h - 32, (opts.clientY ?? vh * 0.4) - 18));
+
+      set((s) => ({
+        dockTree: nextTree,
+        maximizedPanel: s.maximizedPanel === panel ? null : s.maximizedPanel,
+        focusedPanel: panel,
+        detachedPanels: s.detachedPanels.filter((p) => p !== panel),
+        floatingPanels: [
+          ...s.floatingPanels.filter((f) => f.panelId !== panel),
+          { panelId: panel, x, y, width: w, height: h },
+        ],
+      }));
+      get().log('info', `Detached panel "${panel}" into floating window`, 'Lunity.Dock');
+      return;
+    }
+
+    set((s) => ({
+      dockTree: nextTree,
+      maximizedPanel: s.maximizedPanel === panel ? null : s.maximizedPanel,
+      focusedPanel: panel,
+      floatingPanels: s.floatingPanels.filter((f) => f.panelId !== panel),
+      detachedPanels: s.detachedPanels.includes(panel)
+        ? s.detachedPanels
+        : [...s.detachedPanels, panel],
+    }));
+    get().log('info', `Detached panel "${panel}" into separate ${mode === 'tauri' ? 'OS' : 'browser'} window`, 'Lunity.Dock');
+  },
+
+  redockPanel: (panel, targetGroupId, zone = 'center') => {
+    const state = get();
+    const isDetached = state.detachedPanels.includes(panel);
+    const isFloating = state.floatingPanels.some((f) => f.panelId === panel);
+    if (!isDetached && !isFloating) return;
+
+    if (isDetached) {
+      void closeDetachedWindow(panel);
+    }
+
+    const tree = dockPanelIntoTree(state.dockTree, panel, targetGroupId, zone);
+    safeWriteJson(LAYOUT_KEY, { preset: state.layoutPreset, tree });
+    set({
+      dockTree: tree,
+      focusedPanel: panel,
+      detachedPanels: state.detachedPanels.filter((p) => p !== panel),
+      floatingPanels: state.floatingPanels.filter((f) => f.panelId !== panel),
+    });
+  },
+
+  redockAllPanels: () => {
+    const state = get();
+    const all = Array.from(
+      new Set([
+        ...state.detachedPanels,
+        ...state.floatingPanels.map((f) => f.panelId),
+      ])
+    );
+    if (all.length === 0) return;
+    let tree = state.dockTree;
+    for (const p of all) {
+      void closeDetachedWindow(p);
+      tree = dockPanelIntoTree(tree, p);
+    }
+    safeWriteJson(LAYOUT_KEY, { preset: state.layoutPreset, tree });
+    set({
+      dockTree: tree,
+      detachedPanels: [],
+      floatingPanels: [],
+    });
+    get().log('info', `Re-docked ${all.length} detached panel(s) into main window`, 'Lunity.Dock');
+  },
+
+  updateFloatingPanel: (panel, patch) => {
+    set((s) => ({
+      floatingPanels: s.floatingPanels.map((f) =>
+        f.panelId === panel ? { ...f, ...patch } : f
+      ),
+    }));
   },
 
   resizeDockSplit: (splitId, index, deltaPercent) => {

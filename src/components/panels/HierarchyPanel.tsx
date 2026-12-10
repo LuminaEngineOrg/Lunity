@@ -20,6 +20,7 @@ import {
 import { buildFlatHierarchy } from '../../core/sceneBridge';
 import type { SceneNodeData } from '../../core/types';
 import { useEditorStore } from '../../store/useEditorStore';
+import { ContextMenu, type ContextMenuItem, type ContextMenuState } from '../ContextMenu';
 
 const CREATE_ITEMS: Array<{
   kind:
@@ -79,7 +80,112 @@ export const HierarchyPanel: React.FC = () => {
   const [renameDraft, setRenameDraft] = useState('');
   const [dragNodeId, setDragNodeId] = useState<string | null>(null);
   const [dropTargetId, setDropTargetId] = useState<string | '__root__' | null>(null);
+  const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const createMenuRef = useRef<HTMLDivElement>(null);
+
+  const buildCreateMenuItems = (parentId: string | null): ContextMenuItem[] => [
+    {
+      label: parentId ? 'Create Empty Child' : 'Create Empty',
+      onClick: () => createSceneNode('empty', parentId),
+    },
+    {
+      label: '3D Object',
+      children: [
+        { label: 'Cube', onClick: () => createSceneNode('box', parentId) },
+        { label: 'Sphere', onClick: () => createSceneNode('sphere', parentId) },
+        { label: 'Capsule', onClick: () => createSceneNode('capsule', parentId) },
+        { label: 'Cylinder', onClick: () => createSceneNode('cylinder', parentId) },
+        { label: 'Cone', onClick: () => createSceneNode('cone', parentId) },
+        { label: 'Plane', onClick: () => createSceneNode('plane', parentId) },
+        { label: 'Torus', onClick: () => createSceneNode('torus', parentId) },
+      ],
+    },
+    {
+      label: 'Light',
+      children: [
+        { label: 'Directional Light', onClick: () => createSceneNode('light', parentId) },
+        { label: 'Point Light', onClick: () => createSceneNode('point-light', parentId) },
+        { label: 'Spot Light', onClick: () => createSceneNode('spot-light', parentId) },
+      ],
+    },
+    { label: 'Camera', onClick: () => createSceneNode('camera', parentId) },
+    { label: 'Audio Source', onClick: () => createSceneNode('audio', parentId) },
+  ];
+
+  const openHierarchyMenu = (e: React.MouseEvent, targetNode: SceneNodeData | null) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (targetNode) {
+      if (!selectedNodeIds.includes(targetNode.id)) {
+        selectNode(targetNode.id, false);
+      }
+      setContextMenu({
+        x: e.clientX,
+        y: e.clientY,
+        items: [
+          {
+            label: 'Rename',
+            shortcut: 'F2',
+            onClick: () => {
+              setRenamingId(targetNode.id);
+              setRenameDraft(targetNode.name);
+            },
+          },
+          {
+            label: 'Duplicate',
+            shortcut: 'Ctrl+D',
+            onClick: () => duplicateSelectedNodes(),
+          },
+          {
+            label: 'Delete',
+            shortcut: 'Del',
+            danger: true,
+            onClick: () => deleteSelectedNodes(),
+          },
+          { type: 'separator' },
+          {
+            label: 'Focus in Scene',
+            shortcut: 'F',
+            onClick: () => {
+              selectNode(targetNode.id, false);
+              requestFocusSelected();
+            },
+          },
+          {
+            label: 'Active',
+            checked: targetNode.active,
+            onClick: () =>
+              updateNodePatch(targetNode.id, { active: !targetNode.active }, `Toggle Active (${targetNode.name})`),
+          },
+          {
+            label: 'Visible in Scene',
+            checked: targetNode.visible,
+            onClick: () =>
+              updateNodePatch(targetNode.id, { visible: !targetNode.visible }, `Toggle Visible (${targetNode.name})`),
+          },
+          {
+            label: 'Locked',
+            checked: targetNode.locked,
+            onClick: () =>
+              updateNodePatch(targetNode.id, { locked: !targetNode.locked }, `Toggle Lock (${targetNode.name})`),
+          },
+          {
+            label: 'Create Prefab',
+            onClick: () => void createPrefabFromNode(targetNode.id),
+          },
+          { type: 'separator' },
+          ...buildCreateMenuItems(targetNode.id),
+        ],
+      });
+    } else {
+      setContextMenu({
+        x: e.clientX,
+        y: e.clientY,
+        items: buildCreateMenuItems(null),
+      });
+    }
+  };
 
   const flatItems = useMemo(
     () => buildFlatHierarchy(scene.nodes, collapsed, search),
@@ -265,6 +371,7 @@ export const HierarchyPanel: React.FC = () => {
         onClick={(e) => {
           if (e.target === e.currentTarget) selectNode(null);
         }}
+        onContextMenu={(e) => openHierarchyMenu(e, null)}
       >
         {flatItems.map(({ node, depth, hasChildren }) => {
           const isSelected = selectedNodeIds.includes(node.id);
@@ -314,6 +421,7 @@ export const HierarchyPanel: React.FC = () => {
                 selectNode(node.id, false);
                 requestFocusSelected();
               }}
+              onContextMenu={(e) => openHierarchyMenu(e, node)}
             >
               <div className="tree-row-main">
                 <button
@@ -381,6 +489,7 @@ export const HierarchyPanel: React.FC = () => {
           );
         })}
       </div>
+      <ContextMenu menu={contextMenu} onClose={() => setContextMenu(null)} />
     </div>
   );
 };

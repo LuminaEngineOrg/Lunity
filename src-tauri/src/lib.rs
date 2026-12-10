@@ -6,7 +6,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::UNIX_EPOCH;
-use tauri::{LogicalPosition, State, WebviewWindow};
+use tauri::{
+    AppHandle, Emitter, LogicalPosition, Manager, State, WebviewUrl, WebviewWindow,
+    WebviewWindowBuilder, WindowEvent,
+};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -373,6 +376,85 @@ fn native_cursor_set_visible(window: WebviewWindow, visible: bool) -> Result<(),
     Ok(())
 }
 
+#[tauri::command]
+fn open_detached_panel_window(
+    app: AppHandle,
+    panel_id: String,
+    title: String,
+    x: Option<f64>,
+    y: Option<f64>,
+    width: Option<f64>,
+    height: Option<f64>,
+) -> Result<(), String> {
+    let safe_id: String = panel_id
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+        .collect();
+    if safe_id.is_empty() {
+        return Err("Invalid panel_id".to_string());
+    }
+    let label = format!("panel-{safe_id}");
+
+    if let Some(existing) = app.get_webview_window(&label) {
+        let _ = existing.show();
+        let _ = existing.unminimize();
+        let _ = existing.set_focus();
+        return Ok(());
+    }
+
+    let url = WebviewUrl::App(format!("index.html?detachedPanel={safe_id}").into());
+    let w = width.unwrap_or(720.0).clamp(320.0, 2200.0);
+    let h = height.unwrap_or(520.0).clamp(240.0, 1400.0);
+
+    let mut builder = WebviewWindowBuilder::new(&app, &label, url)
+        .title(&title)
+        .inner_size(w, h)
+        .min_inner_size(320.0, 220.0)
+        .resizable(true);
+
+    if let (Some(px), Some(py)) = (x, y) {
+        builder = builder.position(px, py);
+    } else {
+        builder = builder.center();
+    }
+
+    let win = builder
+        .build()
+        .map_err(|e| format!("Failed to create detached window for {safe_id}: {e}"))?;
+
+    let app_handle = app.clone();
+    let closed_panel_id = safe_id.clone();
+    win.on_window_event(move |event| {
+        if matches!(event, WindowEvent::Destroyed) {
+            let _ = app_handle.emit("lunity:panel-window-closed", closed_panel_id.clone());
+        }
+    });
+
+    Ok(())
+}
+
+#[tauri::command]
+fn close_detached_panel_window(app: AppHandle, panel_id: String) -> Result<(), String> {
+    let safe_id: String = panel_id
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+        .collect();
+    let label = format!("panel-{safe_id}");
+    if let Some(existing) = app.get_webview_window(&label) {
+        let _ = existing.close();
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn focus_main_window(app: AppHandle) -> Result<(), String> {
+    if let Some(main_win) = app.get_webview_window("main") {
+        let _ = main_win.unminimize();
+        let _ = main_win.set_focus();
+    }
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -395,7 +477,10 @@ pub fn run() {
             native_cursor_capture,
             native_cursor_release,
             native_cursor_warp,
-            native_cursor_set_visible
+            native_cursor_set_visible,
+            open_detached_panel_window,
+            close_detached_panel_window,
+            focus_main_window
         ])
         .run(tauri::generate_context!())
         .expect("error while running Lunity Tauri application");
