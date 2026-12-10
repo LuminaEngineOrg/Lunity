@@ -1,3 +1,5 @@
+export { computeWidgetRect, drawGameCursor, UICanvas } from '@lumina-engine/core';
+
 export type UiRenderMode = 'screen-overlay' | 'world-space';
 export type UiWidgetKind =
   | 'panel'

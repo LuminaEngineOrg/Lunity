@@ -117,26 +117,21 @@ export function generateStandaloneHtmlGame(
   }
   </script>
   <style>
-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0b101b; font-family: system-ui, sans-serif; color: #e6ebf5; }
-    canvas { display: block; width: 100vw; height: 100vh; }
-    #splash { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #0d1016; z-index: 30; transition: opacity 0.4s; }
-    #debug { position: fixed; top: 10px; right: 10px; padding: 8px 10px; background: rgba(13,16,22,0.82); border: 1px solid #3c4558; border-radius: 6px; font-family: monospace; font-size: 11px; z-index: 20; display: ${showDebug ? 'block' : 'none'}; }
-    #touch { position: fixed; left: 20px; bottom: 20px; width: 96px; height: 96px; border-radius: 50%; border: 2px solid rgba(79,140,255,0.65); background: rgba(79,140,255,0.14); display: ${showTouch ? 'flex' : 'none'}; align-items: center; justify-content: center; font-size: 10px; z-index: 20; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0b101b; }
+    canvas#game { display: block; width: 100vw; height: 100vh; cursor: none; }
   </style>
 </head>
 <body>
-  <div id="splash">
-    <h2 style="margin:0 0 6px;color:#4f8cff">${safeTitle}</h2>
-    <div style="font-size:12px;color:#8b95aa">Powered by LuminaEngine · Built with Lunity (${config.profile})</div>
-  </div>
-  <div id="debug">FPS: --</div>
-  <div id="touch">TOUCH PAD</div>
   <canvas id="game"></canvas>
   <script type="module">
     import * as THREE from 'three';
     const SCENE_DATA = ${embeddedScene};
     const UI_DATA = ${embeddedUi};
     const USER_SCRIPTS = ${embeddedScripts};
+    const APP_TITLE = ${JSON.stringify(config.appTitle)};
+    const BUILD_PROFILE = ${JSON.stringify(config.profile)};
+    const SHOW_DEBUG = ${showDebug ? 'true' : 'false'};
+    const SHOW_TOUCH = ${showTouch ? 'true' : 'false'};
 
     const canvas = document.getElementById('game');
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -200,25 +195,184 @@ export function generateStandaloneHtmlGame(
       }
     }
 
-    const splash = document.getElementById('splash');
-    setTimeout(() => { splash.style.opacity = '0'; setTimeout(() => splash.remove(), 420); }, 350);
+    // Pure Canvas UI + Software Cursor WebGL overlay pass (zero HTML UI nodes)
+    const uiCanvas = document.createElement('canvas');
+    const uiCtx = uiCanvas.getContext('2d');
+    const uiTex = new THREE.CanvasTexture(uiCanvas);
+    uiTex.colorSpace = THREE.SRGBColorSpace;
+    uiTex.minFilter = THREE.LinearFilter;
+    uiTex.magFilter = THREE.LinearFilter;
+    uiTex.generateMipmaps = false;
+
+    const uiScene = new THREE.Scene();
+    const uiCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const uiQuad = new THREE.Mesh(
+      new THREE.PlaneGeometry(2, 2),
+      new THREE.MeshBasicMaterial({ map: uiTex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false })
+    );
+    uiScene.add(uiQuad);
+
+    const cursor = { x: window.innerWidth * 0.5, y: window.innerHeight * 0.5, visible: true, locked: false };
+    let splashAlpha = 1;
+    let fpsDisplay = 60;
+
+    function resizeUi() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      uiCanvas.width = Math.max(1, Math.floor(window.innerWidth * dpr));
+      uiCanvas.height = Math.max(1, Math.floor(window.innerHeight * dpr));
+    }
+    resizeUi();
+
+    function computeRect(w, vw, vh) {
+      const ox = w.offsetX || 0, oy = w.offsetY || 0, ww = w.width || 120, wh = w.height || 32;
+      switch (w.anchor) {
+        case 'top-left': return { x: ox, y: oy, width: ww, height: wh };
+        case 'top-center': return { x: (vw - ww) * 0.5 + ox, y: oy, width: ww, height: wh };
+        case 'top-right': return { x: vw - ww - ox, y: oy, width: ww, height: wh };
+        case 'bottom-left': return { x: ox, y: vh - wh - oy, width: ww, height: wh };
+        case 'bottom-center': return { x: (vw - ww) * 0.5 + ox, y: vh - wh - oy, width: ww, height: wh };
+        case 'bottom-right': return { x: vw - ww - ox, y: vh - wh - oy, width: ww, height: wh };
+        default: return { x: (vw - ww) * 0.5 + ox, y: (vh - wh) * 0.5 + oy, width: ww, height: wh };
+      }
+    }
+
+    function drawCursor(ctx, x, y) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.beginPath();
+      ctx.moveTo(0, 0); ctx.lineTo(0, 17); ctx.lineTo(4.5, 13); ctx.lineTo(8, 19.5);
+      ctx.lineTo(10.5, 18); ctx.lineTo(7.2, 11.8); ctx.lineTo(13, 11.8); ctx.closePath();
+      ctx.fillStyle = '#f8fafc';
+      ctx.fill();
+      ctx.strokeStyle = '#090d16';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function renderUiFrame() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const vw = window.innerWidth, vh = window.innerHeight;
+      uiCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      uiCtx.clearRect(0, 0, vw, vh);
+
+      if (UI_DATA.showInGameView !== false && Array.isArray(UI_DATA.widgets)) {
+        for (const w of UI_DATA.widgets) {
+          if (w.visible === false) continue;
+          const r = computeRect(w, vw, vh);
+          uiCtx.save();
+          uiCtx.fillStyle = w.kind === 'progressbar' ? 'rgba(15,23,42,0.85)' : (w.bgColor || 'rgba(15,23,42,0.8)');
+          uiCtx.beginPath();
+          uiCtx.roundRect(r.x, r.y, r.width, r.height, 6);
+          uiCtx.fill();
+          if (w.kind === 'progressbar') {
+            const pct = Math.max(0, Math.min(1, (w.value || 0) / 100));
+            uiCtx.fillStyle = w.bgColor || '#16a34a';
+            uiCtx.fillRect(r.x, r.y, r.width * pct, r.height);
+          }
+          uiCtx.strokeStyle = 'rgba(255,255,255,0.22)';
+          uiCtx.stroke();
+          uiCtx.fillStyle = w.textColor || '#f8fafc';
+          uiCtx.textAlign = 'center';
+          uiCtx.textBaseline = 'middle';
+          uiCtx.font = '700 11px system-ui, sans-serif';
+          uiCtx.fillText(w.kind === 'speedometer' ? String(w.value || 0) + ' ' + (w.text || 'KM/H') : (w.text || w.name || ''), r.x + r.width * 0.5, r.y + r.height * 0.5);
+          uiCtx.restore();
+        }
+      }
+
+      if (SHOW_DEBUG) {
+        const text = 'FPS: ' + fpsDisplay + ' · Scripts: ' + USER_SCRIPTS.length + ' · HUD: ' + (UI_DATA.widgets?.length || 0);
+        uiCtx.font = '600 11px ui-monospace, monospace';
+        const tw = uiCtx.measureText(text).width + 20;
+        uiCtx.fillStyle = 'rgba(13,16,22,0.82)';
+        uiCtx.beginPath();
+        uiCtx.roundRect(vw - tw - 12, 12, tw, 26, 6);
+        uiCtx.fill();
+        uiCtx.strokeStyle = '#3c4558';
+        uiCtx.stroke();
+        uiCtx.fillStyle = '#e6ebf5';
+        uiCtx.textAlign = 'right';
+        uiCtx.textBaseline = 'middle';
+        uiCtx.fillText(text, vw - 22, 25);
+      }
+
+      if (SHOW_TOUCH) {
+        uiCtx.beginPath();
+        uiCtx.arc(68, vh - 68, 48, 0, Math.PI * 2);
+        uiCtx.fillStyle = 'rgba(79,140,255,0.14)';
+        uiCtx.fill();
+        uiCtx.strokeStyle = 'rgba(79,140,255,0.65)';
+        uiCtx.lineWidth = 2;
+        uiCtx.stroke();
+      }
+
+      if (splashAlpha > 0.01) {
+        uiCtx.save();
+        uiCtx.globalAlpha = splashAlpha;
+        uiCtx.fillStyle = '#0d1016';
+        uiCtx.fillRect(0, 0, vw, vh);
+        uiCtx.textAlign = 'center';
+        uiCtx.textBaseline = 'middle';
+        uiCtx.font = '800 24px system-ui, sans-serif';
+        uiCtx.fillStyle = '#4f8cff';
+        uiCtx.fillText(APP_TITLE, vw * 0.5, vh * 0.5 - 12);
+        uiCtx.font = '500 12px system-ui, sans-serif';
+        uiCtx.fillStyle = '#8b95aa';
+        uiCtx.fillText('Powered by LuminaEngine · Built with Lunity (' + BUILD_PROFILE + ')', vw * 0.5, vh * 0.5 + 14);
+        uiCtx.restore();
+      }
+
+      if (cursor.visible && !cursor.locked) {
+        drawCursor(uiCtx, cursor.x, cursor.y);
+      }
+      uiTex.needsUpdate = true;
+    }
+
+    canvas.addEventListener('mousemove', (e) => {
+      cursor.x = e.clientX;
+      cursor.y = e.clientY;
+    });
+    canvas.addEventListener('mouseleave', () => { cursor.visible = false; });
+    canvas.addEventListener('mouseenter', () => { cursor.visible = true; });
+    canvas.addEventListener('click', () => {
+      if (!cursor.locked && canvas.requestPointerLock) {
+        try {
+          const p = canvas.requestPointerLock();
+          if (p && p.catch) p.catch(() => {});
+        } catch {}
+      }
+    });
+    document.addEventListener('pointerlockchange', () => {
+      cursor.locked = document.pointerLockElement === canvas;
+      cursor.visible = !cursor.locked;
+    });
 
     window.addEventListener('resize', () => {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
+      resizeUi();
     });
 
     let last = performance.now();
-    const dbg = document.getElementById('debug');
+    let elapsed = 0;
     function frame(now) {
       requestAnimationFrame(frame);
       const dt = Math.max(0.001, (now - last) / 1000);
       last = now;
-      renderer.render(scene, camera);
-      if (dbg && dbg.style.display !== 'none') {
-        dbg.textContent = 'FPS: ' + Math.round(1 / dt) + ' · Scripts: ' + USER_SCRIPTS.length + ' · HUD: ' + (UI_DATA.widgets?.length || 0);
+      elapsed += dt;
+      fpsDisplay = Math.round(1 / dt);
+      if (elapsed > 0.35 && splashAlpha > 0) {
+        splashAlpha = Math.max(0, splashAlpha - dt * 2.5);
       }
+      renderer.render(scene, camera);
+      renderUiFrame();
+      const prev = renderer.autoClear;
+      renderer.autoClear = false;
+      renderer.clearDepth();
+      renderer.render(uiScene, uiCamera);
+      renderer.autoClear = prev;
     }
     requestAnimationFrame(frame);
   </script>

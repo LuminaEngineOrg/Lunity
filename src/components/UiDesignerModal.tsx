@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Layout, Plus, Save, Trash2, X } from 'lucide-react';
+import { UICanvas } from '@lumina-engine/core';
 import {
-  computeWidgetAnchorStyle,
   createWidgetTemplate,
   type UiAnchor,
   type UiRenderMode,
@@ -40,10 +40,84 @@ export const UiDesignerModal: React.FC = () => {
   const log = useEditorStore((s) => s.log);
 
   const [selectedId, setSelectedId] = useState<string>(canvasDoc.widgets[0]?.id ?? '');
-
-  if (!open) return null;
+  const previewWrapRef = useRef<HTMLDivElement>(null);
+  const previewCanvasRef = useRef<HTMLCanvasElement>(null);
+  const uiRendererRef = useRef<UICanvas | null>(null);
 
   const selected = canvasDoc.widgets.find((w) => w.id === selectedId) ?? canvasDoc.widgets[0] ?? null;
+
+  const redrawPreview = () => {
+    const canvas = previewCanvasRef.current;
+    const ui = uiRendererRef.current;
+    if (!canvas || !ui) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(1, ui.width);
+    const h = Math.max(1, ui.height);
+    if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+    }
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // Draw backdrop gradient directly on canvas
+    const grad = ctx.createRadialGradient(w * 0.5, h * 0.45, 10, w * 0.5, h * 0.45, Math.max(w, h) * 0.72);
+    grad.addColorStop(0, '#1e293b');
+    grad.addColorStop(1, '#0b101b');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle canvas grid lines
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+    ctx.lineWidth = 1;
+    for (let x = 32; x < w; x += 32) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+    }
+    for (let y = 32; y < h; y += 32) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+    }
+
+    ui.renderToContext(ctx, w, h, { includeCursor: true, clear: false });
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const wrap = previewWrapRef.current;
+    if (!wrap) return;
+
+    const ui = new UICanvas(null, {
+      width: Math.max(wrap.clientWidth, 320),
+      height: Math.max(wrap.clientHeight, 260),
+      enableWebGLComposite: false,
+    });
+    uiRendererRef.current = ui;
+
+    const ro = new ResizeObserver((entries) => {
+      const rect = entries[0]?.contentRect;
+      if (!rect || !uiRendererRef.current) return;
+      uiRendererRef.current.setSize(Math.max(rect.width, 160), Math.max(rect.height, 160));
+      redrawPreview();
+    });
+    ro.observe(wrap);
+
+    return () => {
+      ro.disconnect();
+      ui.dispose();
+      uiRendererRef.current = null;
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open || !uiRendererRef.current) return;
+    const ui = uiRendererRef.current;
+    ui.loadDocument({ ...canvasDoc, showInGameView: true });
+    ui.selectedWidgetId = selected?.id ?? null;
+    redrawPreview();
+  }, [open, canvasDoc, selected?.id]);
+
+  if (!open) return null;
 
   const updateSelected = (patch: Record<string, unknown>) => {
     if (!selected) return;
@@ -51,6 +125,14 @@ export const UiDesignerModal: React.FC = () => {
       ...canvasDoc,
       widgets: canvasDoc.widgets.map((w) => (w.id === selected.id ? { ...w, ...patch } : w)),
     });
+  };
+
+  const getLocalCoords = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    return {
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top,
+    };
   };
 
   return (
@@ -101,7 +183,7 @@ export const UiDesignerModal: React.FC = () => {
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 270px', minHeight: 400, maxHeight: '76vh' }}>
-          {/* Interactive 2D Canvas Preview */}
+          {/* Interactive 2D Canvas Preview (rendered via LuminaEngine UICanvas) */}
           <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
               {WIDGET_KINDS.map((k) => (
@@ -121,70 +203,78 @@ export const UiDesignerModal: React.FC = () => {
             </div>
 
             <div
+              ref={previewWrapRef}
               style={{
                 flex: 1,
                 minHeight: 310,
                 position: 'relative',
                 borderRadius: 8,
-                background: 'radial-gradient(circle at 50% 45%, #1e293b 0%, #0b101b 100%)',
                 border: '1px solid var(--border-strong)',
                 overflow: 'hidden',
               }}
             >
-              {canvasDoc.widgets
-                .filter((w) => w.visible)
-                .map((w) => {
-                  const isSel = w.id === selected?.id;
-                  const style = computeWidgetAnchorStyle(w) as React.CSSProperties;
-                  return (
-                    <div
-                      key={w.id}
-                      style={{
-                        ...style,
-                        borderRadius: 5,
-                        border: isSel ? '2px solid #4f8cff' : '1px solid rgba(255,255,255,0.2)',
-                        background: w.kind === 'progressbar' ? 'rgba(15,23,42,0.85)' : w.bgColor,
-                        color: w.textColor,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: 11,
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        overflow: 'hidden',
-                      }}
-                      onClick={() => {
-                        setSelectedId(w.id);
-                        if (w.kind === 'button') {
-                          log('info', `[HUD EventBus] Emitted "${w.eventBinding}"`, 'Lunity.UI');
-                        }
-                      }}
-                    >
-                      {w.kind === 'progressbar' ? (
-                        <>
-                          <div
-                            style={{
-                              position: 'absolute',
-                              left: 0,
-                              top: 0,
-                              bottom: 0,
-                              width: `${Math.max(0, Math.min(100, w.value))}%`,
-                              background: w.bgColor,
-                            }}
-                          />
-                          <span style={{ position: 'relative', zIndex: 2 }}>{w.text}</span>
-                        </>
-                      ) : w.kind === 'speedometer' ? (
-                        <div style={{ textAlign: 'center', fontFamily: 'var(--font-mono)' }}>
-                          <div style={{ fontSize: 16, lineHeight: 1.1 }}>{w.value}</div>
-                          <div style={{ fontSize: 9, opacity: 0.7 }}>{w.text}</div>
-                        </div>
-                      ) : (
-                        <span>{w.text || w.name}</span>
-                      )}
-                    </div>
-                  );
-                })}
+              <canvas
+                ref={previewCanvasRef}
+                style={{
+                  display: 'block',
+                  width: '100%',
+                  height: '100%',
+                  cursor: 'none',
+                }}
+                onMouseEnter={(e) => {
+                  const ui = uiRendererRef.current;
+                  if (!ui) return;
+                  const { x, y } = getLocalCoords(e);
+                  ui.setCursorVisible(true);
+                  ui.handlePointerMove(x, y);
+                  redrawPreview();
+                }}
+                onMouseLeave={() => {
+                  const ui = uiRendererRef.current;
+                  if (!ui) return;
+                  ui.setCursorVisible(false);
+                  ui.hoveredWidgetId = null;
+                  ui.draggingSliderId = null;
+                  redrawPreview();
+                }}
+                onMouseMove={(e) => {
+                  const ui = uiRendererRef.current;
+                  if (!ui) return;
+                  const { x, y } = getLocalCoords(e);
+                  ui.setCursorVisible(true);
+                  const prevSliderVal = selected?.kind === 'slider' ? ui.getWidget(selected.id)?.value : null;
+                  ui.handlePointerMove(x, y);
+                  if (selected?.kind === 'slider') {
+                    const nextVal = ui.getWidget(selected.id)?.value;
+                    if (typeof nextVal === 'number' && nextVal !== prevSliderVal) {
+                      updateSelected({ value: nextVal });
+                    }
+                  }
+                  redrawPreview();
+                }}
+                onMouseDown={(e) => {
+                  const ui = uiRendererRef.current;
+                  if (!ui) return;
+                  const { x, y } = getLocalCoords(e);
+                  const anyHit = ui.hitTest(x, y, false);
+                  if (anyHit?.widget) {
+                    setSelectedId(anyHit.widget.id);
+                    ui.selectedWidgetId = anyHit.widget.id;
+                  }
+                  ui.handlePointerDown(x, y, e.button);
+                  redrawPreview();
+                }}
+                onMouseUp={(e) => {
+                  const ui = uiRendererRef.current;
+                  if (!ui) return;
+                  const { x, y } = getLocalCoords(e);
+                  const res = ui.handlePointerUp(x, y, e.button);
+                  if (res.signal) {
+                    log('info', `[Canvas UI EventBus] Emitted "${res.signal}"`, 'Lunity.UI');
+                  }
+                  redrawPreview();
+                }}
+              />
             </div>
           </div>
 

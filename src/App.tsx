@@ -18,6 +18,7 @@ import { StatusBar } from './components/StatusBar';
 import { TerrainModal } from './components/TerrainModal';
 import { UiDesignerModal } from './components/UiDesignerModal';
 import { VfxEditorModal } from './components/VfxEditorModal';
+import { releaseAllNativeCursors } from './core/nativeCursor';
 import { useEditorStore } from './store/useEditorStore';
 
 export const App: React.FC = () => {
@@ -79,11 +80,7 @@ export const App: React.FC = () => {
         if (ctrl && e.altKey) {
           e.preventDefault();
           e.stopPropagation();
-          try {
-            if (document.pointerLockElement) document.exitPointerLock();
-          } catch {
-            // Ignore pointer lock release errors
-          }
+          releaseAllNativeCursors();
           if (currentPlayState !== 'edit') {
             stopPlayMode();
           }

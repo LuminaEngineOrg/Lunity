@@ -6,7 +6,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::UNIX_EPOCH;
-use tauri::State;
+use tauri::{LogicalPosition, State, WebviewWindow};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -331,6 +331,48 @@ fn mcp_sync_state(snapshot: serde_json::Value, state: State<'_, McpState>) -> Re
     Ok(())
 }
 
+#[tauri::command]
+fn native_cursor_capture(
+    window: WebviewWindow,
+    hide_cursor: bool,
+    center_x: Option<f64>,
+    center_y: Option<f64>,
+) -> Result<bool, String> {
+    window
+        .set_cursor_grab(true)
+        .map_err(|e| format!("Failed to grab cursor natively: {e}"))?;
+    if hide_cursor {
+        let _ = window.set_cursor_visible(false);
+    }
+    if let (Some(cx), Some(cy)) = (center_x, center_y) {
+        let _ = window.set_cursor_position(LogicalPosition::new(cx, cy));
+    }
+    Ok(true)
+}
+
+#[tauri::command]
+fn native_cursor_release(window: WebviewWindow, show_cursor: bool) -> Result<(), String> {
+    let _ = window.set_cursor_grab(false);
+    let _ = window.set_cursor_visible(show_cursor);
+    Ok(())
+}
+
+#[tauri::command]
+fn native_cursor_warp(window: WebviewWindow, x: f64, y: f64) -> Result<(), String> {
+    window
+        .set_cursor_position(LogicalPosition::new(x, y))
+        .map_err(|e| format!("Failed to warp cursor position: {e}"))?;
+    Ok(())
+}
+
+#[tauri::command]
+fn native_cursor_set_visible(window: WebviewWindow, visible: bool) -> Result<(), String> {
+    window
+        .set_cursor_visible(visible)
+        .map_err(|e| format!("Failed to set cursor visibility: {e}"))?;
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -349,7 +391,11 @@ pub fn run() {
             mcp_start,
             mcp_stop,
             mcp_status,
-            mcp_sync_state
+            mcp_sync_state,
+            native_cursor_capture,
+            native_cursor_release,
+            native_cursor_warp,
+            native_cursor_set_visible
         ])
         .run(tauri::generate_context!())
         .expect("error while running Lunity Tauri application");

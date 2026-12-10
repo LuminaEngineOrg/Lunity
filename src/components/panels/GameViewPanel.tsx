@@ -9,14 +9,14 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import type { CursorMode } from '@lumina-engine/core';
 import {
   mountLuminaRuntime,
   type AspectPresetId,
   type GameStatsSnapshot,
   type MountedRuntimeSession,
-  type RuntimeHudState,
 } from '../../core/playModeRuntime';
-import { computeWidgetAnchorStyle } from '../../core/uiCanvasSystem';
+import { releaseAllNativeCursors } from '../../core/nativeCursor';
 import { useEditorStore } from '../../store/useEditorStore';
 
 const ASPECT_PRESETS: Array<{ id: AspectPresetId; label: string; ratio: number | null }> = [
@@ -62,22 +62,21 @@ export const GameViewPanel: React.FC = () => {
     physicsBodies: 0,
     simTime: 0,
   });
-  const [runtimeHud, setRuntimeHud] = useState<RuntimeHudState>({});
+  const [cursorMode, setCursorMode] = useState<CursorMode>('system');
 
   const playStateRef = useRef(playState);
   playStateRef.current = playState;
   const timeScaleRef = useRef(timeScale);
   timeScaleRef.current = timeScale;
+  const gameUiCanvasRef = useRef(gameUiCanvas);
+  gameUiCanvasRef.current = gameUiCanvas;
 
-  // Reset live runtime HUD when returning to Edit mode; blur toolbar buttons when entering Play mode
+  // Sync playState transitions with native cursor capture/release & Canvas UI HUD
   useEffect(() => {
+    sessionRef.current?.setPlayState(playState);
     if (playState === 'edit') {
-      setRuntimeHud({});
-      try {
-        if (document.pointerLockElement) document.exitPointerLock();
-      } catch {
-        // Ignore
-      }
+      releaseAllNativeCursors();
+      setCursorMode('system');
     } else if (playState === 'playing') {
       const active = document.activeElement as HTMLElement | null;
       if (active && active !== canvasRef.current) {
@@ -87,7 +86,12 @@ export const GameViewPanel: React.FC = () => {
     }
   }, [playState]);
 
-  // Mount isolated LuminaEngine runtime canvas whenever scene changes in edit mode or Play starts
+  // Live-sync .luui.json UI document into the Canvas UI renderer without remounting WebGL
+  useEffect(() => {
+    sessionRef.current?.setUiCanvasDoc(gameUiCanvas);
+  }, [gameUiCanvas]);
+
+  // Mount isolated LuminaEngine runtime canvas (3D + Canvas UI + Software Cursor)
   useEffect(() => {
     const host = hostRef.current;
     const canvas = canvasRef.current;
@@ -103,11 +107,27 @@ export const GameViewPanel: React.FC = () => {
       headless: false,
       gravity,
       scriptRegistry: compiledScripts,
+      uiCanvasDoc: gameUiCanvasRef.current,
       isPlaying: () => playStateRef.current === 'playing',
-      onHudUpdate: (patch) => setRuntimeHud((prev) => ({ ...prev, ...patch })),
+      onUiEvent: (signal) => {
+        log('info', `[Canvas UI] Emitted EventBus "${signal}"`, 'Lunity.UI');
+        if (signal === 'ui:togglePause') {
+          togglePausePlayMode();
+        }
+      },
+      onHudAction: (action) => {
+        if (action === 'restart') {
+          stopPlayMode();
+          window.setTimeout(() => startPlayMode(), 30);
+        }
+      },
+      onCursorModeChange: (mode) => {
+        setCursorMode(mode);
+      },
       onLog: (level, msg) => log(level, msg, 'Lunity.Script'),
     });
     sessionRef.current = session;
+    session.setPlayState(playStateRef.current);
 
     const resizeObserver = new ResizeObserver((entries) => {
       const rect = entries[0]?.contentRect;
@@ -202,6 +222,12 @@ export const GameViewPanel: React.FC = () => {
           <span className="tree-tag" title="Active Camera">
             Cam: {mainCam?.name ?? 'Default'}
           </span>
+
+          {playState !== 'edit' && (
+            <span className="tree-tag" title="Native Cursor Mode (Esc to toggle, Ctrl+Alt to exit)">
+              Cursor: {cursorMode === 'locked' ? 'Captured' : cursorMode === 'ui' ? 'Canvas UI' : 'System'}
+            </span>
+          )}
         </div>
 
         <div className="scene-toolbar-group">
@@ -284,6 +310,7 @@ export const GameViewPanel: React.FC = () => {
               : { width: '100%', height: '100%' }
           }
         >
+          {/* Single unified WebGL + Canvas UI + Software Cursor viewport */}
           <canvas
             ref={canvasRef}
             className="scene-canvas"
@@ -296,254 +323,6 @@ export const GameViewPanel: React.FC = () => {
               }
             }}
           />
-
-          {/* Live Runtime Gameplay HUD (FPS Crosshair, HP, Ammo, Wave, Damage Vignette) */}
-          {playState !== 'edit' && runtimeHud.active && (
-            <>
-              {(runtimeHud.damageFlash ?? 0) > 0.01 && (
-                <div
-                  style={{
-                    position: 'absolute',
-                    inset: 0,
-                    pointerEvents: 'none',
-                    zIndex: 11,
-                    opacity: Math.min(1, runtimeHud.damageFlash ?? 0),
-                    background:
-                      'radial-gradient(circle at center, transparent 48%, rgba(220,38,38,0.72) 100%)',
-                  }}
-                />
-              )}
-
-              {runtimeHud.showCrosshair && (
-                <div
-                  style={{
-                    position: 'absolute',
-                    left: '50%',
-                    top: '50%',
-                    transform: 'translate(-50%, -50%)',
-                    pointerEvents: 'none',
-                    zIndex: 13,
-                    width: 22,
-                    height: 22,
-                  }}
-                >
-                  <div style={{ position: 'absolute', left: 10, top: 0, width: 2, height: 7, background: '#f8fafc', boxShadow: '0 0 3px #000' }} />
-                  <div style={{ position: 'absolute', left: 10, bottom: 0, width: 2, height: 7, background: '#f8fafc', boxShadow: '0 0 3px #000' }} />
-                  <div style={{ position: 'absolute', top: 10, left: 0, width: 7, height: 2, background: '#f8fafc', boxShadow: '0 0 3px #000' }} />
-                  <div style={{ position: 'absolute', top: 10, right: 0, width: 7, height: 2, background: '#f8fafc', boxShadow: '0 0 3px #000' }} />
-                  <div style={{ position: 'absolute', left: 10, top: 10, width: 2, height: 2, background: '#ef4444' }} />
-                  {runtimeHud.hitmarker && runtimeHud.hitmarker !== 'none' && (
-                    <div
-                      style={{
-                        position: 'absolute',
-                        inset: -2,
-                        border: `2px solid ${runtimeHud.hitmarker === 'head' ? '#facc15' : '#ef4444'}`,
-                        transform: 'rotate(45deg)',
-                        borderRadius: 2,
-                      }}
-                    />
-                  )}
-                </div>
-              )}
-
-              <div
-                style={{
-                  position: 'absolute',
-                  left: 12,
-                  bottom: 12,
-                  zIndex: 12,
-                  pointerEvents: 'none',
-                  background: 'rgba(11,16,28,0.85)',
-                  border: '1px solid rgba(148,163,184,0.3)',
-                  borderRadius: 8,
-                  padding: '7px 10px',
-                  minWidth: 160,
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, fontWeight: 700, marginBottom: 4 }}>
-                  <span style={{ color: '#94a3b8' }}>HP</span>
-                  <span style={{ color: '#f8fafc' }}>{Math.ceil(runtimeHud.hp ?? 100)} / {runtimeHud.maxHp ?? 100}</span>
-                </div>
-                <div style={{ height: 7, borderRadius: 999, background: 'rgba(255,255,255,0.14)', overflow: 'hidden' }}>
-                  <div
-                    style={{
-                      height: '100%',
-                      width: `${Math.max(0, Math.min(100, ((runtimeHud.hp ?? 100) / Math.max(1, runtimeHud.maxHp ?? 100)) * 100))}%`,
-                      background: (runtimeHud.hp ?? 100) > 40 ? '#22c55e' : '#ef4444',
-                    }}
-                  />
-                </div>
-              </div>
-
-              <div
-                style={{
-                  position: 'absolute',
-                  right: 12,
-                  bottom: 12,
-                  zIndex: 12,
-                  pointerEvents: 'none',
-                  background: 'rgba(11,16,28,0.85)',
-                  border: '1px solid rgba(148,163,184,0.3)',
-                  borderRadius: 8,
-                  padding: '7px 12px',
-                  textAlign: 'right',
-                }}
-              >
-                <div style={{ fontSize: 10, color: '#38bdf8', fontWeight: 700 }}>9mm PISTOL</div>
-                <div style={{ fontSize: 18, fontWeight: 800, color: runtimeHud.reloading ? '#facc15' : '#f8fafc', fontFamily: 'var(--font-mono)' }}>
-                  {runtimeHud.reloading ? 'RELOADING...' : `${runtimeHud.ammo ?? 12} / ∞`}
-                </div>
-              </div>
-
-              <div
-                style={{
-                  position: 'absolute',
-                  left: 12,
-                  top: 38,
-                  zIndex: 12,
-                  pointerEvents: 'none',
-                  display: 'flex',
-                  gap: 12,
-                  background: 'rgba(11,16,28,0.82)',
-                  border: '1px solid rgba(148,163,184,0.28)',
-                  borderRadius: 8,
-                  padding: '5px 10px',
-                  fontSize: 11,
-                  fontWeight: 700,
-                }}
-              >
-                <span>Wave: <strong style={{ color: '#38bdf8' }}>{runtimeHud.wave ?? 1}</strong></span>
-                <span>Kills: <strong style={{ color: '#ef4444' }}>{runtimeHud.kills ?? 0}</strong></span>
-                <span>Score: <strong style={{ color: '#facc15' }}>{runtimeHud.score ?? 0}</strong></span>
-              </div>
-
-              {runtimeHud.toast && (
-                <div
-                  style={{
-                    position: 'absolute',
-                    left: '50%',
-                    top: 44,
-                    transform: 'translateX(-50%)',
-                    zIndex: 14,
-                    pointerEvents: 'none',
-                    background: 'rgba(15,23,42,0.92)',
-                    border: '1px solid #ef4444',
-                    borderRadius: 999,
-                    padding: '4px 12px',
-                    fontSize: 11,
-                    fontWeight: 700,
-                    color: '#fff',
-                  }}
-                >
-                  {runtimeHud.toast}
-                </div>
-              )}
-
-              {runtimeHud.hint && (
-                <div
-                  style={{
-                    position: 'absolute',
-                    left: '50%',
-                    bottom: 12,
-                    transform: 'translateX(-50%)',
-                    zIndex: 12,
-                    pointerEvents: 'none',
-                    background: 'rgba(9,13,24,0.78)',
-                    border: '1px solid rgba(148,163,184,0.25)',
-                    borderRadius: 999,
-                    padding: '3px 10px',
-                    fontSize: 10,
-                    color: '#cbd5e1',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {runtimeHud.hint}
-                </div>
-              )}
-
-              {runtimeHud.gameOver && (
-                <div
-                  style={{
-                    position: 'absolute',
-                    inset: 0,
-                    zIndex: 20,
-                    background: 'rgba(10,12,20,0.84)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 8,
-                    color: '#fff',
-                  }}
-                >
-                  <div style={{ fontSize: 22, fontWeight: 800, color: '#ef4444' }}>YOU DIED</div>
-                  <div style={{ fontSize: 12, color: '#cbd5e1' }}>
-                    Wave {runtimeHud.wave ?? 1} · Kills: {runtimeHud.kills ?? 0} · Score: {runtimeHud.score ?? 0}
-                  </div>
-                  <button className="icon-btn primary" onClick={() => { stopPlayMode(); setTimeout(startPlayMode, 30); }}>
-                    Restart Play Mode
-                  </button>
-                </div>
-              )}
-            </>
-          )}
-
-          {/* Live Stage 15 Game UI / HUD Overlay */}
-          {gameUiCanvas.showInGameView &&
-            gameUiCanvas.widgets
-              .filter((w) => w.visible)
-              .map((w) => {
-                const style = computeWidgetAnchorStyle(w) as React.CSSProperties;
-                return (
-                  <div
-                    key={w.id}
-                    style={{
-                      ...style,
-                      zIndex: 10,
-                      borderRadius: 5,
-                      border: '1px solid rgba(255,255,255,0.2)',
-                      background: w.kind === 'progressbar' ? 'rgba(15,23,42,0.82)' : w.bgColor,
-                      color: w.textColor,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontSize: 11,
-                      fontWeight: 700,
-                      cursor: w.kind === 'button' ? 'pointer' : 'default',
-                      overflow: 'hidden',
-                    }}
-                    onClick={() => {
-                      if (w.kind === 'button') {
-                        log('info', `[Game HUD] Emitted EventBus "${w.eventBinding}"`, 'Lunity.UI');
-                        if (w.eventBinding === 'ui:togglePause') togglePausePlayMode();
-                      }
-                    }}
-                  >
-                    {w.kind === 'progressbar' ? (
-                      <>
-                        <div
-                          style={{
-                            position: 'absolute',
-                            left: 0,
-                            top: 0,
-                            bottom: 0,
-                            width: `${Math.max(0, Math.min(100, w.value))}%`,
-                            background: w.bgColor,
-                          }}
-                        />
-                        <span style={{ position: 'relative', zIndex: 2 }}>{w.text}</span>
-                      </>
-                    ) : w.kind === 'speedometer' ? (
-                      <div style={{ textAlign: 'center', fontFamily: 'var(--font-mono)' }}>
-                        <div style={{ fontSize: 15, lineHeight: 1.1 }}>{w.value}</div>
-                        <div style={{ fontSize: 9, opacity: 0.7 }}>{w.text}</div>
-                      </div>
-                    ) : (
-                      <span>{w.text || w.name}</span>
-                    )}
-                  </div>
-                );
-              })}
 
           {playState !== 'edit' && (
             <div className="game-play-badge">

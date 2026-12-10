@@ -217,7 +217,7 @@ export function compileUserScript(source: string, relPath: string): CompiledScri
     const factory = new Function(
       'LuminaCore',
       'THREE',
-      `const { Component, GameObject, Scene, RigidBody, BoxCollider, SphereCollider, CapsuleCollider, EventBus, TimeManager, InputManager, AudioEngine, ParticleSystem } = LuminaCore;\n${jsCode}\nreturn typeof ${className} !== 'undefined' ? ${className} : null;`
+      `const { Component, GameObject, Scene, RigidBody, BoxCollider, SphereCollider, CapsuleCollider, EventBus, TimeManager, InputManager, AudioEngine, ParticleSystem, UICanvas, computeWidgetRect, drawGameCursor } = LuminaCore;\n${jsCode}\nreturn typeof ${className} !== 'undefined' ? ${className} : null;`
     );
 
     const Cls = factory(LuminaCore, THREE) as CompiledScriptRecord['ComponentClass'];
@@ -267,6 +267,10 @@ export const LUMINA_AUTOCOMPLETE_ITEMS = [
   { label: 'this.gameObject.transform.rotation', detail: 'THREE.Euler rotation (radians)' },
   { label: 'this.gameObject.getComponent(RigidBody)', detail: 'Get attached LuminaEngine component' },
   { label: 'this.gameObject.emit(event, payload)', detail: 'Emit signal via EventBus' },
+  { label: 'this.runtime.ui', detail: 'Canvas UI renderer (UICanvas) — addWidget, setHudState, cursor' },
+  { label: 'this.runtime.captureCursor()', detail: 'Capture & hide OS cursor natively for 3D camera look' },
+  { label: 'this.runtime.releaseCursor()', detail: 'Release capture natively and show in-game Canvas cursor' },
+  { label: 'this.runtime.setCursorMode(mode)', detail: "Switch cursor mode: 'locked' | 'ui' | 'system'" },
   { label: '@serialize', detail: 'Expose property in Lunity Inspector' },
   { label: 'static properties = {}', detail: 'Define typed Inspector fields with min/max/step' },
 ];

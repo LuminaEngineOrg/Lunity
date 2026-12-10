@@ -6,11 +6,17 @@ import {
   CapsuleCollider,
   Engine as LuminaEngine,
   GameObject,
+  InputManager,
   RigidBody,
   SphereCollider,
+  UICanvas,
+  type CursorMode,
+  type NativeCursorBridge,
 } from '@lumina-engine/core';
+import { createNativeCursorBridge, releaseAllNativeCursors } from './nativeCursor';
 import type { CompiledScriptRecord } from './scriptRuntime';
 import type { LunitySceneDocument, SceneNodeData } from './types';
+import type { GameUiCanvasDoc } from './uiCanvasSystem';
 import { DEG2RAD } from './viewportMath';
 
 export type PlayState = 'edit' | 'playing' | 'paused';
@@ -42,6 +48,7 @@ export interface RuntimeHudState {
   ammo?: number;
   magSize?: number;
   reloading?: boolean;
+  weaponName?: string;
   wave?: number;
   kills?: number;
   score?: number;
@@ -55,13 +62,20 @@ export interface RuntimeHudState {
 
 export interface LunityRuntimeContext {
   engine: LuminaEngine;
+  ui: UICanvas;
+  input: InputManager;
   scene: THREE.Scene | null;
   canvas: HTMLCanvasElement | null;
   camera: THREE.Camera | null;
   nodeMap: Map<string, GameObject>;
   nodeByName: Map<string, GameObject>;
   isPlaying: () => boolean;
-  setHud: (patch: Partial<RuntimeHudState>) => void;
+  setHud: (patch: Partial<RuntimeHudState> | null) => void;
+  captureCursor: () => void;
+  releaseCursor: (opts?: { showGameCursor?: boolean }) => void;
+  setCursorMode: (mode: CursorMode) => void;
+  getCursorMode: () => CursorMode;
+  isCursorCaptured: () => boolean;
   log: (level: 'info' | 'warn' | 'error', msg: string) => void;
   shared: Record<string, unknown>;
 }
@@ -91,6 +105,8 @@ export interface MountedRuntimeSession {
   nodeMap: Map<string, GameObject>;
   animatedShaders: THREE.ShaderMaterial[];
   runtimeContext: LunityRuntimeContext;
+  setPlayState: (state: PlayState) => void;
+  setUiCanvasDoc: (doc: GameUiCanvasDoc | null) => void;
   stepFixed: (fixedDt?: number) => void;
   syncCamera: () => void;
   getStats: (fps: number, frameTimeMs: number) => GameStatsSnapshot;
@@ -99,7 +115,8 @@ export interface MountedRuntimeSession {
 
 /**
  * Mount a LunitySceneDocument into a real isolated @lumina-engine/core Engine instance.
- * Supports both visual WebGL canvas rendering and headless physics execution (unit tests).
+ * Supports both visual WebGL canvas rendering (with integrated Canvas UI & native cursor capture)
+ * and headless physics execution (unit tests).
  */
 export function mountLuminaRuntime(
   sceneDoc: LunitySceneDocument,
@@ -110,18 +127,39 @@ export function mountLuminaRuntime(
     headless?: boolean;
     gravity?: [number, number, number];
     scriptRegistry?: Record<string, CompiledScriptRecord>;
+    uiCanvasDoc?: GameUiCanvasDoc | null;
+    nativeCursorBridge?: NativeCursorBridge | null;
     isPlaying?: () => boolean;
     onHudUpdate?: (patch: Partial<RuntimeHudState>) => void;
+    onUiEvent?: (signal: string, payload: unknown) => void;
+    onHudAction?: (action: string) => void;
+    onCursorModeChange?: (mode: CursorMode, captured: boolean) => void;
     onLog?: (level: 'info' | 'warn' | 'error', msg: string) => void;
   } = {}
 ): MountedRuntimeSession {
   const headless = options.headless ?? !canvas;
   const gravity = options.gravity ?? [0, -9.81, 0];
+  const cursorBridge = options.nativeCursorBridge !== undefined
+    ? options.nativeCursorBridge
+    : (headless ? null : createNativeCursorBridge());
+
+  const initialPlaying = options.isPlaying ? options.isPlaying() : true;
 
   const engine = new LuminaEngine(headless ? null : canvas, {
     headless,
     input: {
       enablePointerLock: false,
+      autoHideSystemCursor: true,
+      active: !headless && initialPlaying,
+      initialCursorMode: !headless && initialPlaying ? 'ui' : 'system',
+      nativeCursorBridge: cursorBridge,
+      onCursorModeChange: (mode, locked) => options.onCursorModeChange?.(mode, locked),
+    },
+    ui: {
+      width: options.width ?? 800,
+      height: options.height ?? 450,
+      enableWebGLComposite: !headless,
+      onHudAction: (action) => options.onHudAction?.(action),
     },
     renderer: headless
       ? undefined
@@ -137,6 +175,19 @@ export function mountLuminaRuntime(
       gravity: gravity[1],
     },
     defaultSceneName: sceneDoc.name,
+  });
+
+  if (options.uiCanvasDoc) {
+    engine.ui.loadDocument(options.uiCanvasDoc);
+  }
+
+  const unsubUiClick = engine.events.on('ui:click', (payload: { signal?: string }) => {
+    const signal = payload?.signal || 'ui:onClick';
+    options.onUiEvent?.(signal, payload);
+  });
+  const unsubUiChange = engine.events.on('ui:change', (payload: { widget?: { eventBinding?: string } }) => {
+    const signal = payload?.widget?.eventBinding || 'ui:change';
+    options.onUiEvent?.(signal, payload);
   });
 
   const activeScene = engine.activeScene;
@@ -324,7 +375,7 @@ export function mountLuminaRuntime(
       }
     }
 
-    // Static collider without RigidBody → register static RigidBody so dynamic objects collide with it!
+    // Static collider without RigidBody -> register static RigidBody so dynamic objects collide with it
     const hasCollider = sortedComponents.some(
       (c) =>
         c.enabled &&
@@ -363,8 +414,6 @@ export function mountLuminaRuntime(
     if (!cam) return;
     if (mainCamGo) {
       mainCamGo.transform.updateWorldMatrix(true, false);
-      // If `cam` is already mounted as a child of `mainCamGo.transform` (via CameraComponent),
-      // its local transform MUST stay at identity so it inherits mainCamGo's world pose without doubling it!
       const isChildOfMainCam = cam.parent === mainCamGo.transform;
       if (isChildOfMainCam) {
         cam.position.set(0, 0, 0);
@@ -396,13 +445,30 @@ export function mountLuminaRuntime(
 
   const runtimeContext: LunityRuntimeContext = {
     engine,
+    ui: engine.ui,
+    input: engine.inputManager,
     scene: activeScene?.threeScene ?? null,
     canvas,
     camera: engine.renderer?.camera ?? null,
     nodeMap,
     nodeByName,
     isPlaying: options.isPlaying ?? (() => true),
-    setHud: (patch) => options.onHudUpdate?.(patch),
+    setHud: (patch) => {
+      engine.ui.setHudState(patch);
+      if (patch) options.onHudUpdate?.(patch);
+    },
+    captureCursor: () => {
+      if (!runtimeContext.isPlaying()) return;
+      engine.inputManager.captureCursor();
+    },
+    releaseCursor: (opts) => {
+      engine.inputManager.releaseCursor(opts);
+    },
+    setCursorMode: (mode) => {
+      engine.inputManager.setCursorMode(mode);
+    },
+    getCursorMode: () => engine.inputManager.getCursorMode(),
+    isCursorCaptured: () => engine.inputManager.isPointerLocked(),
     log: (level, msg) => options.onLog?.(level, msg),
     shared: {},
   };
@@ -431,6 +497,26 @@ export function mountLuminaRuntime(
     }
   }
 
+  const setPlayState = (state: PlayState) => {
+    if (state === 'edit') {
+      engine.ui.clearHudState();
+      engine.inputManager.setActive(false);
+      releaseAllNativeCursors();
+    } else if (state === 'paused') {
+      engine.inputManager.setActive(true);
+      engine.inputManager.releaseCursor({ showGameCursor: true });
+    } else {
+      engine.inputManager.setActive(true);
+      if (engine.inputManager.getCursorMode() === 'system') {
+        engine.inputManager.setCursorMode('ui');
+      }
+    }
+  };
+
+  const setUiCanvasDoc = (doc: GameUiCanvasDoc | null) => {
+    engine.ui.loadDocument(doc);
+  };
+
   let simTime = 0;
 
   const stepFixed = (fixedDt = 1 / 60) => {
@@ -454,6 +540,7 @@ export function mountLuminaRuntime(
     for (const sm of animatedShaders) {
       if (sm.uniforms.uTime) sm.uniforms.uTime.value = simTime;
     }
+    engine.inputManager.lateUpdate();
   };
 
   const getStats = (fps: number, frameTimeMs: number): GameStatsSnapshot => {
@@ -471,6 +558,8 @@ export function mountLuminaRuntime(
   };
 
   const dispose = () => {
+    unsubUiClick();
+    unsubUiChange();
     for (const inst of startedInstances) {
       if (typeof inst.onDestroy === 'function') {
         try {
@@ -481,8 +570,7 @@ export function mountLuminaRuntime(
       }
     }
     try {
-      engine.stop();
-      engine.renderer?.dispose();
+      engine.dispose();
     } catch {
       // Ignore cleanup errors
     }
@@ -493,6 +581,8 @@ export function mountLuminaRuntime(
     nodeMap,
     animatedShaders,
     runtimeContext,
+    setPlayState,
+    setUiCanvasDoc,
     stepFixed,
     syncCamera,
     getStats,

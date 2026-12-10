@@ -85,9 +85,7 @@ export class ZombieFpsPlayer extends Component {
         if (self._hp <= 0) {
           self._dead = true;
           self._syncHud();
-          if (typeof document !== 'undefined' && document.pointerLockElement) {
-            try { document.exitPointerLock(); } catch {}
-          }
+          rt.releaseCursor({ showGameCursor: true });
         }
       },
       onZombieKilled(points, isHeadshot) {
@@ -108,6 +106,15 @@ export class ZombieFpsPlayer extends Component {
       if (!rt.isPlaying()) return;
       if (e.ctrlKey && e.altKey) return;
       if (e.code === 'Space') e.preventDefault();
+      if (e.code === 'Escape' && !this._dead) {
+        e.preventDefault();
+        if (rt.isCursorCaptured()) {
+          rt.releaseCursor({ showGameCursor: true });
+        } else {
+          rt.captureCursor();
+        }
+        return;
+      }
       this._keys[e.code] = true;
       if (e.code === 'KeyR') this._startReload();
       if (e.code === 'Space' && this._grounded) {
@@ -122,11 +129,14 @@ export class ZombieFpsPlayer extends Component {
       if (!rt.isPlaying() || this._dead) return;
       if (e.target !== rt.canvas) return;
       if (e.button === 0) {
-        if (rt.canvas && typeof document !== 'undefined' && document.pointerLockElement !== rt.canvas) {
-          try {
-            const p = rt.canvas.requestPointerLock && rt.canvas.requestPointerLock();
-            if (p && p.catch) p.catch(() => {});
-          } catch {}
+        if (!rt.isCursorCaptured()) {
+          // Do not capture or fire if user clicked an interactive Canvas UI widget
+          const pos = rt.input.getCursorPosition();
+          if (rt.ui && rt.ui.hitTest(pos.x, pos.y, true)) {
+            return;
+          }
+          rt.captureCursor();
+          return;
         }
         this._shoot();
       } else if (e.button === 2) {
@@ -140,11 +150,7 @@ export class ZombieFpsPlayer extends Component {
     };
     this._onMouseMove = (e) => {
       if (!rt.isPlaying() || this._dead) return;
-      const locked = typeof document !== 'undefined' && document.pointerLockElement === rt.canvas;
-      if (locked) {
-        this._yaw -= e.movementX * this.mouseSensitivity;
-        this._pitch = Math.max(-1.35, Math.min(1.35, this._pitch - e.movementY * this.mouseSensitivity));
-      } else if (this._draggingLook) {
+      if (!rt.isCursorCaptured() && this._draggingLook) {
         const dx = e.clientX - this._lastMouseX;
         const dy = e.clientY - this._lastMouseY;
         this._lastMouseX = e.clientX;
@@ -325,12 +331,14 @@ export class ZombieFpsPlayer extends Component {
       wave: this._wave,
       kills: this._kills,
       score: this._score,
-      showCrosshair: !this._dead,
+      showCrosshair: !this._dead && rt.isCursorCaptured(),
       hitmarker: this._hitTimer > 0 ? this._hitKind : 'none',
       damageFlash: this._damageFlash,
       toast: this._toastTimer > 0 ? this._toast : '',
       gameOver: this._dead,
-      hint: 'Click Game View · WASD Move · Shift Sprint · Space Jump · LMB Shoot · R Reload · Ctrl+Alt Exit',
+      hint: rt.isCursorCaptured()
+        ? 'WASD Move · Shift Sprint · Space Jump · LMB Shoot · R Reload · Esc Cursor · Ctrl+Alt Exit'
+        : 'Click Game View to Capture Cursor · Esc Toggle Cursor · Ctrl+Alt Exit',
     });
   }
 
@@ -342,6 +350,15 @@ export class ZombieFpsPlayer extends Component {
     if (this._hitTimer > 0) this._hitTimer = Math.max(0, this._hitTimer - dt);
     if (this._damageFlash > 0) this._damageFlash = Math.max(0, this._damageFlash - dt * 2.2);
     if (this._toastTimer > 0) this._toastTimer = Math.max(0, this._toastTimer - dt);
+
+    // Read native cursor deltas from LuminaEngine InputManager
+    if (rt.isCursorCaptured() && rt.input) {
+      const delta = rt.input.getMouseDelta();
+      if (delta.x !== 0 || delta.y !== 0) {
+        this._yaw -= delta.x * this.mouseSensitivity;
+        this._pitch = Math.max(-1.35, Math.min(1.35, this._pitch - delta.y * this.mouseSensitivity));
+      }
+    }
 
     if (this._reloading) {
       this._reloadTimer -= dt;
@@ -450,10 +467,10 @@ export class ZombieFpsPlayer extends Component {
       window.removeEventListener('mouseup', this._onMouseUp);
       window.removeEventListener('mousemove', this._onMouseMove);
     }
-    if (typeof document !== 'undefined' && document.pointerLockElement) {
-      try { document.exitPointerLock(); } catch {}
-    }
     const rt = this.runtime;
+    if (rt) {
+      rt.releaseCursor({ showGameCursor: false });
+    }
     if (rt && rt.scene && this._fx) {
       for (let i = 0; i < this._fx.length; i++) {
         rt.scene.remove(this._fx[i].mesh);

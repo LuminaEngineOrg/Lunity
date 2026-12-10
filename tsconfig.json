@@ -14,7 +14,13 @@
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "noFallthroughCasesInSwitch": true
+    "noFallthroughCasesInSwitch": true,
+    "paths": {
+      "@lumina-engine/core": [
+        "../LuminaEngine/lumina/index.d.ts",
+        "./node_modules/@lumina-engine/core/lumina/index.d.ts"
+      ]
+    }
   },
   "include": ["src", "tests"],
   "references": [{ "path": "./tsconfig.node.json" }]
